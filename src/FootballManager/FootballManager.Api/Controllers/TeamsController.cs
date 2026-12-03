@@ -27,4 +27,29 @@ public class TeamsController(ITeamsService teamsService) : ControllerBase
         var result = await teamsService.GetTeamAsync(team, cancellationToken);
         return result.ToGetResult<TeamReport, TeamReportResponse>(r => r.Adapt<TeamReportResponse>());
     }
+
+    /// <summary>
+    /// A team's formation analysis, as the game's Data Hub shows it: its shapes and its opponents', in and out of
+    /// possession, with minutes and chances.
+    /// </summary>
+    /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
+    [HttpGet("{team}/formations")]
+    public async Task<Results<Ok<FormationAnalysisResponse>, BadRequest, NotFound, ProblemHttpResult>> GetFormationsAsync(
+        string team,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await teamsService.GetFormationAnalysisAsync(team, cancellationToken);
+        return result.ToGetResult<FormationAnalysis, FormationAnalysisResponse>(r => r.Adapt<FormationAnalysisResponse>());
+    }
+
+    /// <summary>The line-up the game's opposition report expects the team to play, with roles in and out of possession.</summary>
+    /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
+    [HttpGet("{team}/expected-lineup")]
+    public async Task<Results<Ok<ExpectedLineupResponse>, BadRequest, NotFound, ProblemHttpResult>> GetExpectedLineupAsync(
+        string team,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await teamsService.GetExpectedLineupAsync(team, cancellationToken);
+        return result.ToGetResult<ExpectedLineup, ExpectedLineupResponse>(r => r.Adapt<ExpectedLineupResponse>());
+    }
 }

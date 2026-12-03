@@ -35,4 +35,43 @@ public static class TeamsTools
         var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}");
         return await response.ReadContentOrError();
     }
+
+    [McpServerTool(Name = "get_formation_analysis")]
+    [Description("Get a team's formation analysis for the season, as the game's Data Hub shows it, read live from " +
+                 "the game. Returns two views: 'used' (the team's own shapes) and 'faced' (its opponents' shapes " +
+                 "against it). Each view is split into in possession and out of possession. Each shape has its " +
+                 "minutes, share of minutes in percent, matches started in it, chances and minutes per chance (null " +
+                 "with no chance). In possession, chances are the team's chances for; out of possession, chances " +
+                 "against. Works for any team get_team can find; it reads the game's own analysis, not the user's " +
+                 "scouting. Use it before a match to see which shapes an opponent uses and which shapes trouble it. " +
+                 "Fails with a 503 when the game isn't running.")]
+    public static async Task<string> GetFormationAnalysis(
+        IHttpClientFactory httpFactory,
+        [Description("The team's name as the game writes it, in its display language; case and accents don't " +
+                     "matter. Or the team's FM id, as for get_team.")]
+        string team)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}/formations");
+        return await response.ReadContentOrError();
+    }
+
+    [McpServerTool(Name = "get_expected_lineup")]
+    [Description("Get the line-up the game's opposition report expects a team to play next, read live from the " +
+                 "game: the shape, the game's one-line note on how the team sets up, and for each of the eleven " +
+                 "players their position code, role and duty in possession, and role and duty out of possession " +
+                 "(the game's keys, e.g. 'InsideForward', 'Attack'). It is the game's prediction, not a confirmed " +
+                 "team sheet. Works for any team get_team can find. Fails with a 503 when the game isn't running.")]
+    public static async Task<string> GetExpectedLineup(
+        IHttpClientFactory httpFactory,
+        [Description("The team's name as the game writes it, in its display language; case and accents don't " +
+                     "matter. Or the team's FM id, as for get_team.")]
+        string team)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}/expected-lineup");
+        return await response.ReadContentOrError();
+    }
 }

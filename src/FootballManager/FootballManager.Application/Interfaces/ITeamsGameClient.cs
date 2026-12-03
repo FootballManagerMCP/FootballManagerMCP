@@ -16,4 +16,10 @@ public interface ITeamsGameClient
 
     /// <summary>A team's season, by its FM id (one of <see cref="GetTeamsAsync"/>'s or <see cref="GetSearchedTeamAsync"/>'s).</summary>
     Task<TeamSeason> GetSeasonAsync(int teamId, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's formation analysis (shapes used and faced, in and out of possession), by its FM id.</summary>
+    Task<FormationAnalysis> GetFormationAnalysisAsync(int teamId, CancellationToken cancellationToken = default);
+
+    /// <summary>The line-up the game's opposition report expects the team to play next, by its FM id.</summary>
+    Task<ExpectedLineup> GetExpectedLineupAsync(int teamId, CancellationToken cancellationToken = default);
 }
