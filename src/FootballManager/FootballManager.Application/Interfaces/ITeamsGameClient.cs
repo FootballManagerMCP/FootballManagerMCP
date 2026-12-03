@@ -25,4 +25,7 @@ public interface ITeamsGameClient
 
     /// <summary>A team's goal analysis (how it scores and concedes) and set-piece notes, by its FM id.</summary>
     Task<GoalAnalysis> GetGoalAnalysisAsync(int teamId, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's opposition report overview and team news (injuries, bans), by its FM id.</summary>
+    Task<OppositionReport> GetOppositionReportAsync(int teamId, CancellationToken cancellationToken = default);
 }

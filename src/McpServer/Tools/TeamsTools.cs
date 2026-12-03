@@ -95,4 +95,24 @@ public static class TeamsTools
         var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}/goals");
         return await response.ReadContentOrError();
     }
+
+    [McpServerTool(Name = "get_opposition_report")]
+    [Description("Get a team's opposition report overview and team news, read live from the game. Returns the scout " +
+                 "who wrote it, the game's assessment of the next meeting with the user's team, the key player, the " +
+                 "strengths and weaknesses (each a topic and the scout's sentence), the injured players with their " +
+                 "injury and expected return, the game's line on who is due back, and the banned players with the " +
+                 "reason, matches left and which competitions the ban covers. Strengths and weaknesses come from the " +
+                 "user's scouting: they are empty for a team the scouts haven't reported on (scout_team can fix that). " +
+                 "Works for any team get_team can find. Fails with a 503 when the game isn't running.")]
+    public static async Task<string> GetOppositionReport(
+        IHttpClientFactory httpFactory,
+        [Description("The team's name as the game writes it, in its display language; case and accents don't " +
+                     "matter. Or the team's FM id, as for get_team.")]
+        string team)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}/report");
+        return await response.ReadContentOrError();
+    }
 }

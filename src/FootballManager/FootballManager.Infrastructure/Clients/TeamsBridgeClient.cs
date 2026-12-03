@@ -203,6 +203,40 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         };
     }
 
+    // The report and the injury list together, then each banned player's name through the ban.
+    public async Task<OppositionReport> GetOppositionReportAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var reportRead = bridge.GetRecordAsync<BridgeOppositionReportDto>(
+            From(root).Base(path).Props(PreparationConstants.ReportPaths), cancellationToken);
+        var injuredRead = bridge.GetListAsync<BridgeInjuredPlayerDto>(
+            From(root).List($"{path}.{PreparationConstants.InjuryList}").Props(PreparationConstants.InjuredPaths),
+            cancellationToken,
+            gapsExpected: true);
+        await Task.WhenAll(reportRead, injuredRead);
+
+        var report = (await reportRead).Values;
+        var bans = report.Bans ?? [];
+        var banned = await Task.WhenAll(bans.Select((_, i) => bridge.GetRecordAsync<BridgeReportPlayerDto>(
+            From(root).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.Bans}", i)}.{PreparationConstants.BannedPlayer}")
+                .Props([GameConstants.UniqueId, GameConstants.Name]),
+            cancellationToken)));
+
+        return new OppositionReport
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Scout = report.Scout,
+            Assessment = report.Assessment,
+            KeyPlayer = report.KeyPlayerName is null ? null : new ReportPlayer { PlayerId = report.KeyPlayerId, Name = report.KeyPlayerName },
+            Strengths = OppositionReportMapping.Notes(report.Strengths),
+            Weaknesses = OppositionReportMapping.Notes(report.Weaknesses),
+            Injuries = (await injuredRead).Items.Select(item => OppositionReportMapping.Injured(item.Values)).ToList(),
+            ReturnsNote = report.ReturnsNote,
+            Suspensions = bans.Select((ban, i) => OppositionReportMapping.Ban(ban, banned[i].Values)).ToList()
+        };
+    }
+
     public async Task<TeamSeason> GetSeasonAsync(int teamId, CancellationToken cancellationToken = default)
     {
         if (!_teams.ContainsKey(teamId))
