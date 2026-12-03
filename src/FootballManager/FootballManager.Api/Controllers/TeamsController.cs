@@ -52,4 +52,15 @@ public class TeamsController(ITeamsService teamsService) : ControllerBase
         var result = await teamsService.GetExpectedLineupAsync(team, cancellationToken);
         return result.ToGetResult<ExpectedLineup, ExpectedLineupResponse>(r => r.Adapt<ExpectedLineupResponse>());
     }
+
+    /// <summary>A team's goal analysis: how it scores and concedes, and the game's set-piece notes.</summary>
+    /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
+    [HttpGet("{team}/goals")]
+    public async Task<Results<Ok<GoalAnalysisResponse>, BadRequest, NotFound, ProblemHttpResult>> GetGoalsAsync(
+        string team,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await teamsService.GetGoalAnalysisAsync(team, cancellationToken);
+        return result.ToGetResult<GoalAnalysis, GoalAnalysisResponse>(r => r.Adapt<GoalAnalysisResponse>());
+    }
 }

@@ -22,4 +22,7 @@ public interface ITeamsGameClient
 
     /// <summary>The line-up the game's opposition report expects the team to play next, by its FM id.</summary>
     Task<ExpectedLineup> GetExpectedLineupAsync(int teamId, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's goal analysis (how it scores and concedes) and set-piece notes, by its FM id.</summary>
+    Task<GoalAnalysis> GetGoalAnalysisAsync(int teamId, CancellationToken cancellationToken = default);
 }

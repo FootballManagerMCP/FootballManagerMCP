@@ -21,4 +21,36 @@ internal static class PreparationConstants
 
     // On the user's manager: the club they manage, missing when no save is open.
     public const string ClubName = "Club.Name";
+
+    // The team report's goal analysis (context human, which the plugin passes by default).
+    public const string GoalsScored = "GoalAnalysisScoring";
+    public const string GoalsConceded = "GoalAnalysisConceding";
+    public const string AssistsScored = "AssistAnalysisScoring";
+    public const string AssistsConceded = "AssistAnalysisConceding";
+    public const string ScorerPositions = "AnalysisScoringPositions";
+    public const string ConcederPositions = "AnalysisConcedingPositions";
+
+    // The team report's set-piece analysis (contexts human and team; Boolean false words it about the team, not "we").
+    public const string SetPieceAnalysis = "SetPieceAnalysis";
+    public const string SetPieceAboutUs = "Boolean";
+
+    // A player's Medical Centre figures.
+    public const string Condition = "Condition";
+    public const string ConditionLabel = "ConditionString";
+    public const string Sharpness = "Sharpness";
+    public const string SharpnessLabel = "SharpnessStatusDescription";
+    public const string Fatigue = "Fatigue";
+    public const string MatchLoad = "MatchLoadDescription";
+    public const string InjuryRisk = "OverallInjuryRisk";
+    public const string InjuryRiskReason = "InjuryRiskFactorReason";
+    public const string InjuryRiskNote = "InjuryRiskOverview";
+    public const string IsInjured = "IsInjured";
+    public const string CurrentInjury = "CurrentInjury";
+    public const string InjuryIsRecurring = "CurrentInjuryIsRecurring";
+
+    public static readonly string[] FitnessPaths =
+    [
+        GameConstants.UniqueId, GameConstants.Name, Condition, ConditionLabel, Sharpness, SharpnessLabel, Fatigue, MatchLoad,
+        InjuryRisk, InjuryRiskReason, InjuryRiskNote, IsInjured, CurrentInjury, InjuryIsRecurring
+    ];
 }

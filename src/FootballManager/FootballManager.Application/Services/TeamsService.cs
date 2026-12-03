@@ -19,6 +19,9 @@ public interface ITeamsService
 
     /// <summary>The line-up the game expects the team to play next, with roles in and out of possession.</summary>
     Task<Result<ExpectedLineup>> GetExpectedLineupAsync(string team, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's goal analysis: how it scores and concedes, and its set-piece notes.</summary>
+    Task<Result<GoalAnalysis>> GetGoalAnalysisAsync(string team, CancellationToken cancellationToken = default);
 }
 
 // Builds a scouting report from a team's competitive matches: its record, its numbers per match against what its
@@ -41,6 +44,11 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
     public Task<Result<ExpectedLineup>> GetExpectedLineupAsync(string team, CancellationToken cancellationToken = default)
     {
         return ReadAsync(team, id => gameClient.GetExpectedLineupAsync(id, cancellationToken), cancellationToken);
+    }
+
+    public Task<Result<GoalAnalysis>> GetGoalAnalysisAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return ReadAsync(team, id => gameClient.GetGoalAnalysisAsync(id, cancellationToken), cancellationToken);
     }
 
     // Finds the team, then reads from it by its id.

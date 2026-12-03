@@ -74,4 +74,25 @@ public static class TeamsTools
         var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}/expected-lineup");
         return await response.ReadContentOrError();
     }
+
+    [McpServerTool(Name = "get_goal_analysis")]
+    [Description("Get a team's goal analysis for the season, as its team report shows it, read live from the game. " +
+                 "Returns 'scoring' (its goals) and 'conceding' (goals against it), each counted by period of the " +
+                 "match (1-15 ... 90+), by shot location (e.g. SixYardBox, PenaltyBoxNearSpot, OutsideBoxLeftCentral), " +
+                 "by shot type (placed, header, penalty...), by position of the scorer, and the assists for them by " +
+                 "location and by type (cross, through ball, corner...), plus the game's one-line findings. Also returns " +
+                 "the game's written set-piece notes: goals from set pieces, defensive set-piece efficiency, and where " +
+                 "the team wins and loses first contacts in both boxes. Works for any team get_team can find. Fails " +
+                 "with a 503 when the game isn't running.")]
+    public static async Task<string> GetGoalAnalysis(
+        IHttpClientFactory httpFactory,
+        [Description("The team's name as the game writes it, in its display language; case and accents don't " +
+                     "matter. Or the team's FM id, as for get_team.")]
+        string team)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}/goals");
+        return await response.ReadContentOrError();
+    }
 }
