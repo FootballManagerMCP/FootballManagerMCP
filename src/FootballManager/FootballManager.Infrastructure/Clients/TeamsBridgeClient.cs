@@ -237,6 +237,34 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         };
     }
 
+    public async Task<ExpectedTactics> GetExpectedTacticsAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var styleRead = bridge.GetRecordAsync<BridgeTacticalStyleValuesDto>(
+            From(root).Base(path)
+                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .Props([PreparationConstants.TacticalStyle]),
+            cancellationToken);
+        var managerRead = bridge.GetRecordAsync<BridgeManagerDto>(
+            From(root).Base($"{path}.{PreparationConstants.Manager}").Props(PreparationConstants.ManagerPaths), cancellationToken);
+        await Task.WhenAll(styleRead, managerRead);
+
+        var style = (await styleRead).Values.Style;
+        var ids = (style?.InPossessionInstructionList ?? []).Concat(style?.OutOfPossessionInstructionList ?? []);
+        var names = await bridge.GetNamesAsync(ids.Where(id => id > 0).Select(id => (ulong)id), cancellationToken);
+
+        return new ExpectedTactics
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Style = style?.TacticalStyleName,
+            StyleDescription = style?.TacticalStyleString,
+            InPossessionInstructions = ExpectedTacticsMapping.Instructions(style?.InPossessionInstructionList, names),
+            OutOfPossessionInstructions = ExpectedTacticsMapping.Instructions(style?.OutOfPossessionInstructionList, names),
+            Manager = ExpectedTacticsMapping.Manager((await managerRead).Values)
+        };
+    }
+
     public async Task<TeamSeason> GetSeasonAsync(int teamId, CancellationToken cancellationToken = default)
     {
         if (!_teams.ContainsKey(teamId))

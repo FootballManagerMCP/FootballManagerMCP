@@ -115,4 +115,26 @@ public static class TeamsTools
         var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}/report");
         return await response.ReadContentOrError();
     }
+
+    [McpServerTool(Name = "get_expected_tactics")]
+    [Description("Get how the game's opposition report expects a team to play, read live from the game: its tactical " +
+                 "style (e.g. 'Control Possession') with the game's description, the team instructions it expects in " +
+                 "possession and out of possession (the game's keys, e.g. 'PassingStyleShorter', 'PlayThroughPress', " +
+                 "'HigherDefensiveLine', 'PressingIntensityHigher'; they are the game's preset for that style, the " +
+                 "same for every team the report gives that style, not the team's own settings), and the manager's " +
+                 "profile: name, age, coaching " +
+                 "style, most likely style, preferred and secondary shapes in and out of possession, preferred attacking " +
+                 "and defensive shapes, and preferred mentality. For home and away tendencies see the note in " +
+                 "get_expected_lineup. Works for any team get_team can find. Fails with a 503 when the game isn't running.")]
+    public static async Task<string> GetExpectedTactics(
+        IHttpClientFactory httpFactory,
+        [Description("The team's name as the game writes it, in its display language; case and accents don't " +
+                     "matter. Or the team's FM id, as for get_team.")]
+        string team)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.GetAsync($"/api/v1/teams/{Uri.EscapeDataString(team)}/tactics");
+        return await response.ReadContentOrError();
+    }
 }

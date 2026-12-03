@@ -77,4 +77,27 @@ internal static class PreparationConstants
 
     public static readonly string[] InjuredPaths =
         [GameConstants.UniqueId, GameConstants.Name, GameConstants.Positions, InjuryDescription, InjuryReturn, InjuryReturnDays];
+
+    // The opposition report's tactics tab (context TeamRequestingReport): the style, and instruction ids per phase
+    // that the plugin's /names turns into keys.
+    public const string TacticalStyle = "ExpectedTacticalStyle";
+
+    // The team's manager and the preferences the manager profile shows.
+    public const string Manager = "Manager";
+    public const string CoachingStyle = "CoachingStyleString";
+    public const string LikelyStyle = "MostLikelyTacticalStyle";
+    public const string PreferredFormation = "PreferredFormationString";
+    public const string SecondaryFormation = "SecondaryPreferredFormationString";
+    public const string PreferredOutOfPossessionFormation = "PreferredOutOfPossessionFormationString";
+    public const string SecondaryOutOfPossessionFormation = "SecondaryPreferredOutOfPossessionFormationString";
+    public const string PreferredAttackingFormation = "PreferredAttackingFormationString";
+    public const string PreferredDefensiveFormation = "PreferredDefensiveFormationString";
+    public const string PreferredMentality = "PreferredMentality";
+
+    public static readonly string[] ManagerPaths =
+    [
+        GameConstants.UniqueId, GameConstants.Name, GameConstants.Age, CoachingStyle, LikelyStyle, PreferredFormation,
+        SecondaryFormation, PreferredOutOfPossessionFormation, SecondaryOutOfPossessionFormation,
+        PreferredAttackingFormation, PreferredDefensiveFormation, PreferredMentality
+    ];
 }

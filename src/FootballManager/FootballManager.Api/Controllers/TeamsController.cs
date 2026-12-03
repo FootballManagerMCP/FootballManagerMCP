@@ -74,4 +74,15 @@ public class TeamsController(ITeamsService teamsService) : ControllerBase
         var result = await teamsService.GetOppositionReportAsync(team, cancellationToken);
         return result.ToGetResult<OppositionReport, OppositionReportResponse>(r => r.Adapt<OppositionReportResponse>());
     }
+
+    /// <summary>A team's expected style and team instructions in and out of possession, and its manager's profile.</summary>
+    /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
+    [HttpGet("{team}/tactics")]
+    public async Task<Results<Ok<ExpectedTacticsResponse>, BadRequest, NotFound, ProblemHttpResult>> GetTacticsAsync(
+        string team,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await teamsService.GetExpectedTacticsAsync(team, cancellationToken);
+        return result.ToGetResult<ExpectedTactics, ExpectedTacticsResponse>(r => r.Adapt<ExpectedTacticsResponse>());
+    }
 }

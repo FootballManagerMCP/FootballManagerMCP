@@ -28,4 +28,7 @@ public interface ITeamsGameClient
 
     /// <summary>A team's opposition report overview and team news (injuries, bans), by its FM id.</summary>
     Task<OppositionReport> GetOppositionReportAsync(int teamId, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's expected style and team instructions, and its manager's profile, by its FM id.</summary>
+    Task<ExpectedTactics> GetExpectedTacticsAsync(int teamId, CancellationToken cancellationToken = default);
 }
