@@ -28,6 +28,8 @@ public interface ITeamsService
 
     /// <summary>A team's expected style and team instructions, and its manager's profile.</summary>
     Task<Result<ExpectedTactics>> GetExpectedTacticsAsync(string team, CancellationToken cancellationToken = default);
+
+    Task<Result<DataHubReport>> GetDataHubAsync(string team, CancellationToken cancellationToken = default);
 }
 
 // Builds a scouting report from a team's competitive matches: its record, its numbers per match against what its
@@ -65,6 +67,11 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
     public Task<Result<ExpectedTactics>> GetExpectedTacticsAsync(string team, CancellationToken cancellationToken = default)
     {
         return ReadAsync(team, id => gameClient.GetExpectedTacticsAsync(id, cancellationToken), cancellationToken);
+    }
+
+    public Task<Result<DataHubReport>> GetDataHubAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return ReadAsync(team, id => gameClient.GetDataHubAsync(id, cancellationToken), cancellationToken);
     }
 
     // Finds the team, then reads from it by its id.

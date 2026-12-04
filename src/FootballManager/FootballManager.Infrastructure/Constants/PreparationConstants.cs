@@ -82,6 +82,10 @@ internal static class PreparationConstants
     // that the plugin's /names turns into keys.
     public const string TacticalStyle = "ExpectedTacticalStyle";
 
+    // The Data Hub's key findings on a team: performance graphs against the league and the analyst's notes on its
+    // players (context TeamRequestingReport, the user's team).
+    public const string KeyFindings = "KeyFindingsVisuals";
+
     // The team's manager and the preferences the manager profile shows.
     public const string Manager = "Manager";
     public const string CoachingStyle = "CoachingStyleString";

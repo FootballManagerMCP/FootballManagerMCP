@@ -31,4 +31,6 @@ public interface ITeamsGameClient
 
     /// <summary>A team's expected style and team instructions, and its manager's profile, by its FM id.</summary>
     Task<ExpectedTactics> GetExpectedTacticsAsync(int teamId, CancellationToken cancellationToken = default);
+
+    Task<DataHubReport> GetDataHubAsync(int teamId, CancellationToken cancellationToken = default);
 }

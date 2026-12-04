@@ -85,4 +85,15 @@ public class TeamsController(ITeamsService teamsService) : ControllerBase
         var result = await teamsService.GetExpectedTacticsAsync(team, cancellationToken);
         return result.ToGetResult<ExpectedTactics, ExpectedTacticsResponse>(r => r.Adapt<ExpectedTacticsResponse>());
     }
+
+    /// <summary>The Data Hub's analysis of a team: performance against the league and key findings on its players.</summary>
+    /// <param name="team">The team's name as the game writes it (any case, accents optional), or its FM id.</param>
+    [HttpGet("{team}/data-hub")]
+    public async Task<Results<Ok<DataHubResponse>, BadRequest, NotFound, ProblemHttpResult>> GetDataHubAsync(
+        string team,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await teamsService.GetDataHubAsync(team, cancellationToken);
+        return result.ToGetResult<DataHubReport, DataHubResponse>(r => r.Adapt<DataHubResponse>());
+    }
 }

@@ -265,6 +265,27 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         };
     }
 
+    public async Task<DataHubReport> GetDataHubAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var hub = (await bridge.GetRecordAsync<BridgeDataHubValuesDto>(
+            From(root).Base(path)
+                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .Props([PreparationConstants.KeyFindings]),
+            cancellationToken)).Values.KeyFindings;
+
+        BridgeObservationDto?[] visuals =
+            [hub?.GeneralPerformanceVisual, hub?.OffensivePerformanceVisual, hub?.DefensivePerformanceVisual];
+        return new DataHubReport
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Summary = hub?.PerformanceSummary,
+            Areas = visuals.Select(DataHubMapping.Area).OfType<PerformanceArea>().ToList(),
+            KeyFindings = DataHubMapping.Findings(hub?.SubjectRecordList)
+        };
+    }
+
     public async Task<TeamSeason> GetSeasonAsync(int teamId, CancellationToken cancellationToken = default)
     {
         if (!_teams.ContainsKey(teamId))
