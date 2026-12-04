@@ -36,7 +36,19 @@ internal static class ExpectedTacticsMapping
             SecondaryOutOfPossessionFormation = manager.SecondaryOutOfPossessionFormation,
             PreferredAttackingFormation = manager.PreferredAttackingFormation,
             PreferredDefensiveFormation = manager.PreferredDefensiveFormation,
-            PreferredMentality = manager.PreferredMentality
+            PreferredMentality = manager.PreferredMentality,
+            Personality = manager.Personality,
+            TendsTo = Tendencies(manager.TendsTo),
+            TendsNotTo = Tendencies(manager.TendsNotTo)
         };
+    }
+
+    private static List<string> Tendencies(IEnumerable<BridgeTendencyDto>? tendencies)
+    {
+        return (tendencies ?? [])
+            .Select(tendency => tendency.DisplayString)
+            .OfType<string>()
+            .Where(text => text.Length > 0)
+            .ToList();
     }
 }

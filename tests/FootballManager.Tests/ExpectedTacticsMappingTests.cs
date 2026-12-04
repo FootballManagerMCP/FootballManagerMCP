@@ -40,4 +40,20 @@ public class ExpectedTacticsMappingTests
         Assert.Equal("5-2-2-1 DM AM", manager.PreferredFormation);
         Assert.Equal("Balanced", manager.PreferredMentality);
     }
+
+    [Fact]
+    public void A_manager_keeps_personality_and_tendencies_as_the_game_words_them()
+    {
+        var manager = ExpectedTacticsMapping.Manager(new BridgeManagerDto
+        {
+            Name = "Oliver Glasner",
+            Personality = "Spirited",
+            TendsTo = [new BridgeTendencyDto { DisplayString = "Use counter-attacks" }, new BridgeTendencyDto()],
+            TendsNotTo = null
+        });
+
+        Assert.Equal("Spirited", manager!.Personality);
+        Assert.Equal(["Use counter-attacks"], manager.TendsTo);
+        Assert.Empty(manager.TendsNotTo);
+    }
 }

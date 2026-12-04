@@ -124,8 +124,9 @@ public static class TeamsTools
                  "same for every team the report gives that style, not the team's own settings), and the manager's " +
                  "profile: name, age, coaching " +
                  "style, most likely style, preferred and secondary shapes in and out of possession, preferred attacking " +
-                 "and defensive shapes, and preferred mentality. For home and away tendencies see the note in " +
-                 "get_expected_lineup. Works for any team get_team can find. Fails with a 503 when the game isn't running.")]
+                 "and defensive shapes, preferred mentality, personality, and the profile's tendencies ('Tends to' and " +
+                 "'Tends not to', e.g. 'Use counter-attacks'). The game's profile has no home and away setup; use " +
+                 "get_team's home and away style for that. Works for any team get_team can find. Fails with a 503 when the game isn't running.")]
     public static async Task<string> GetExpectedTactics(
         IHttpClientFactory httpFactory,
         [Description("The team's name as the game writes it, in its display language; case and accents don't " +

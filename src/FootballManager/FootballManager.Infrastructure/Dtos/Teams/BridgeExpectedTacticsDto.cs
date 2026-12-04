@@ -55,4 +55,18 @@ internal sealed class BridgeManagerDto
 
     [JsonPropertyName(PreparationConstants.PreferredMentality)]
     public string? PreferredMentality { get; set; }
+
+    [JsonPropertyName(PreparationConstants.Personality)]
+    public string? Personality { get; set; }
+
+    [JsonPropertyName(PreparationConstants.TendsTo)]
+    public List<BridgeTendencyDto>? TendsTo { get; set; }
+
+    [JsonPropertyName(PreparationConstants.TendsNotTo)]
+    public List<BridgeTendencyDto>? TendsNotTo { get; set; }
+}
+
+internal sealed class BridgeTendencyDto
+{
+    public string? DisplayString { get; set; }
 }

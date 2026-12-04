@@ -98,10 +98,15 @@ internal static class PreparationConstants
     public const string PreferredDefensiveFormation = "PreferredDefensiveFormationString";
     public const string PreferredMentality = "PreferredMentality";
 
+    // The manager profile's personality and tendencies ("Tends to", "Tends not to"); no context needed.
+    public const string Personality = "Personality";
+    public const string TendsTo = "TendenciesTendsTo";
+    public const string TendsNotTo = "TendenciesTendsNotTo";
+
     public static readonly string[] ManagerPaths =
     [
         GameConstants.UniqueId, GameConstants.Name, GameConstants.Age, CoachingStyle, LikelyStyle, PreferredFormation,
         SecondaryFormation, PreferredOutOfPossessionFormation, SecondaryOutOfPossessionFormation,
-        PreferredAttackingFormation, PreferredDefensiveFormation, PreferredMentality
+        PreferredAttackingFormation, PreferredDefensiveFormation, PreferredMentality, Personality, TendsTo, TendsNotTo
     ];
 }
