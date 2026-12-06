@@ -149,6 +149,22 @@ public class ScoutingController(
         return result.ToGetResult<PlayerScoutingChange, PlayerScoutingChangeResponse>(c => c.Adapt<PlayerScoutingChangeResponse>());
     }
 
+    /// <summary>
+    /// Adds several players to one of the shortlists, through each player's menu in the game; only with apply=true and
+    /// the dry run's count of players (expectedPlayers).
+    /// </summary>
+    [HttpPost("players/shortlist")]
+    public async Task<Results<Ok<ShortlistChangesResponse>, BadRequest, NotFound, ProblemHttpResult>> ShortlistPlayersAsync(
+        [FromBody] ShortlistPlayersRequest request,
+        [FromQuery] bool apply = false,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await editingService.ShortlistPlayersAsync(
+            request.PlayerIds, request.Shortlist, request.Duration, request.ExpectedPlayers, apply, cancellationToken);
+
+        return result.ToGetResult<ShortlistChanges, ShortlistChangesResponse>(c => c.Adapt<ShortlistChangesResponse>());
+    }
+
     /// <summary>Takes a player off the shortlist; only with apply=true.</summary>
     [HttpDelete("players/{playerId:int}/shortlist")]
     public async Task<Results<Ok<PlayerScoutingChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> UnshortlistPlayerAsync(

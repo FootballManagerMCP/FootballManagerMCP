@@ -96,6 +96,38 @@ public class CompetitionMappingTests
     }
 
     [Fact]
+    public void A_squad_player_reads_with_his_positions_and_his_contract()
+    {
+        var player = new BridgeContractedPlayerDto
+        {
+            Id = 2000199529,
+            Name = "Cameron Gauci",
+            Age = 26,
+            Positions = 4680,
+            EndDate = "2030-06-30",
+            HasEndDate = true,
+            Status = new BridgeSortedValueDto { DisplayValue = "Contrat à mi-temps", SortValue = 6 },
+            Wage = new BridgeOptionDto { DisplayValue = "180 € p/m", PropertyValue = 180 }
+        }.Adapt<ContractedPlayer>(_config);
+
+        Assert.Equal((2000199529, "Cameron Gauci", 26), (player.Id, player.Name, player.Age));
+        Assert.Equal([PitchPosition.DL, PitchPosition.WBL, PitchPosition.ML, PitchPosition.AML], player.Positions);
+        Assert.Equal("2030-06-30", player.Contract.EndDate);
+        Assert.Equal("Contrat à mi-temps", player.Contract.Status);
+        Assert.Equal("180 € p/m", player.Contract.Wage);
+    }
+
+    [Fact]
+    public void A_squad_player_on_amateur_terms_has_no_end_date()
+    {
+        var player = new BridgeContractedPlayerDto { Id = 1, Name = "Amateur", EndDate = "1900-01-02", HasEndDate = false }
+            .Adapt<ContractedPlayer>(_config);
+
+        Assert.Null(player.Contract.EndDate);
+        Assert.Empty(player.Positions);
+    }
+
+    [Fact]
     public void A_league_reads_with_its_nation_and_reputation()
     {
         var league = new BridgeCompetitionDto { Id = 29236869, Name = "Novira Cymru North", Reputation = 32, Nation = "Pays de Galles" }
