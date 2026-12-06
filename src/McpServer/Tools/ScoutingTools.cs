@@ -280,13 +280,15 @@ public static class ScoutingTools
     [Description("Add a player to one of the user's shortlists ('sélections' in a French game), or take him off, " +
                  "through the player's own menu in the running game. The player must be in one of the user's scouting " +
                  "lists, the player search's results included (get_scouted_players), or have been listed by " +
-                 "search_database or get_competition_stats. The user's shortlists are in get_scouting; once there are " +
-                 "several, name the one to add him to. By default a dry run that returns the menu entry it would pick " +
+                 "search_database, get_competition_stats or get_expiring_contracts_by_league. The user's shortlists are in " +
+                 "get_scouting; once there are several, name the one to add him to. To add several players at once, " +
+                 "use shortlist_players. By default a dry run that returns the menu entry it would pick " +
                  "(e.g. 'Add to shortlist > Moneyball > Indefinitely'); call again with apply=true once the user has " +
                  "agreed. Refused while a match is being played.")]
     public static async Task<string> ShortlistPlayer(
         IHttpClientFactory httpFactory,
-        [Description("The player's FM id, from get_scouted_players, search_database or get_competition_stats.")]
+        [Description("The player's FM id, from get_scouted_players, search_database, get_competition_stats or " +
+                     "get_expiring_contracts_by_league.")]
         int playerId,
         [Description("When adding, the shortlist's name as get_scouting lists it (the default one's is the game's label " +
                      "for it, e.g. '(Par défaut)'). Needed once the user has several.")]
@@ -304,6 +306,42 @@ public static class ScoutingTools
         var response = remove
             ? await http.DeleteAsync(path)
             : await http.PostAsJsonAsync(path, new { shortlist, duration });
+
+        return await response.ReadContentOrError();
+    }
+
+    [McpServerTool(Name = "shortlist_players")]
+    [Description("Add several players to one of the user's shortlists ('sélections' in a French game) at once, " +
+                 "through each player's own menu in the running game, as shortlist_player does for one. Up to 50 " +
+                 "players per call, by FM id: players the user's scouting lists hold (get_scouted_players), or that " +
+                 "search_database, get_competition_stats or get_expiring_contracts_by_league has listed; e.g. every player " +
+                 "get_expiring_contracts_by_league found in a league. The user's shortlists are in get_scouting; once there are " +
+                 "several, name the one to add them to. Players the game doesn't offer to add right now (on a shortlist " +
+                 "already, say) are skipped with the reason; ids no list holds come back as notFound. By default a dry " +
+                 "run that lists the players and the menu entry it would pick (e.g. 'Add to shortlist > Moneyball > " +
+                 "Indefinitely'), in the game's language. Show the user how many players it covers and ask. To apply, " +
+                 "call again with apply=true and expectedPlayers set to the dry run's count: if the plan has changed " +
+                 "since, nothing is sent. Applying stops at the first player the game refuses and says so, keeping the " +
+                 "ones already added. About a second per player. Refused while a match is being played.")]
+    public static async Task<string> ShortlistPlayers(
+        IHttpClientFactory httpFactory,
+        [Description("The players' FM ids (at most 50).")]
+        List<int> playerIds,
+        [Description("The shortlist's name as get_scouting lists it (the default one's is the game's label for it, " +
+                     "e.g. '(Par défaut)'). Needed once the user has several.")]
+        string? shortlist = null,
+        [Description("How long they stay: Indefinitely (the default), OneMonth, ThreeMonths, SixMonths or OneYear.")]
+        string duration = "Indefinitely",
+        [Description("False (the default) only checks. True adds them: only once the user has agreed.")]
+        bool apply = false,
+        [Description("Needed with apply=true: the number of players the dry run listed (its count), as the user agreed to it.")]
+        int? expectedPlayers = null)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var response = await http.PostAsJsonAsync(
+            $"/api/v1/scouting/players/shortlist?apply={apply.ToString().ToLowerInvariant()}",
+            new { playerIds, shortlist, duration, expectedPlayers });
 
         return await response.ReadContentOrError();
     }

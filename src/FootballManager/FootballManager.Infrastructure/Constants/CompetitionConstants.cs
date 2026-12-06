@@ -70,6 +70,21 @@ internal static class CompetitionConstants
         ContractEndDate, ContractHasEndDate, ContractType, ContractStatus, Wage, TransferValue, TransferStatus
     ];
 
+    // A competition's teams, in its order; a team's squad is its Players (TeamConstants.Players).
+    public const string TeamList = "TeamList";
+
+    // On a squad's player: who he is, every position he can play (a mask of position bits), and his contract. After
+    // ContractProperties: static fields are set in the order they're written.
+    public const string PlayerPositions = "PositionCombined";
+
+    public static readonly string[] SquadPlayerProperties =
+    [
+        GameConstants.UniqueId, GameConstants.Name, GameConstants.Age, PlayerPositions, .. ContractProperties
+    ];
+
+    // The game's date, on the game root.
+    public const string Today = "CurrentGameDate";
+
     public static string Row(int index)
     {
         return TeamConstants.Item(Rows, index) + ".Player";

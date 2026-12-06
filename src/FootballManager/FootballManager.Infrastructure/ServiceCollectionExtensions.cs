@@ -33,6 +33,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CompetitionPlaces>();
         services.AddScoped<GameVocabulary>();
         services.AddScoped<TeamInstructionReader>();
+        services.AddScoped<PlayerInstructionReader>();
         services.AddScoped<ISquadGameClient, SquadBridgeClient>();
         services.AddScoped<ITacticsGameClient, TacticsBridgeClient>();
         services.AddScoped<ITacticEditorGameClient, TacticEditorBridgeClient>();

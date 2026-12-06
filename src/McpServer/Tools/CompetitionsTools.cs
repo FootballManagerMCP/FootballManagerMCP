@@ -7,7 +7,8 @@ namespace McpServer.Tools;
 public static class CompetitionsTools
 {
     [McpServerTool(Name = "get_competitions")]
-    [Description("List the leagues whose stats screens get_competition_stats can read, live from the user's running " +
+    [Description("List the leagues whose stats screens get_competition_stats can read, and whose squads " +
+                 "get_expiring_contracts_by_league can, live from the user's running " +
                  "Football Manager 27 save: the user's league first, then every league the game plays out in the " +
                  "nations of the user's continent, each with its FM id, nation and the game's reputation for it (the " +
                  "higher, the stronger: compare with the user's league to find leagues of a similar level). Names are " +
@@ -90,6 +91,38 @@ public static class CompetitionsTools
         Add(query, "limit", limit.ToString());
 
         var response = await http.GetAsync($"/api/v1/competitions/player-stats?{string.Join('&', query)}");
+        return await response.ReadContentOrError();
+    }
+
+    [McpServerTool(Name = "get_expiring_contracts_by_league")]
+    [Description("List the players of a league whose contract ends soon, from the user's running Football Manager 27 " +
+                 "save: every team of the league is read squad by squad (the user's own team is left out), and the " +
+                 "players whose contract ends within withinMonths months of the game's date are kept, team by team, " +
+                 "soonest first. The way to find players who will soon be free to sign, league by league; no stats " +
+                 "involved, so it works at any point of the season. For each player: his FM id, name, age, positions " +
+                 "(FM's English codes) and contract: its kind (amateur, part-time, full-time) and term in the game's " +
+                 "language, end date, wage with its period, the game's value estimate, asking price, transfer status. " +
+                 "Players on contracts without an end date (amateur and non-contract terms, which end on notice) are " +
+                 "only counted (withoutEndDate). The answer also gives the game's date, the last end date kept, and how " +
+                 "many teams and players were read. Leagues come from get_competitions (the user's and those the game " +
+                 "plays out on the user's continent; compare reputations to pick leagues of a similar level). Every " +
+                 "player listed can then be added to a shortlist with shortlist_players (or shortlist_player), or " +
+                 "scouted with scout_player, until the API restarts. A league takes a few seconds. This only reads.")]
+    public static async Task<string> GetExpiringContractsByLeague(
+        IHttpClientFactory httpFactory,
+        [Description("The league's name as the game writes it, or its FM id, from get_competitions; the user's league " +
+                     "when left out.")]
+        string? competition = null,
+        [Description("Contracts ending within this many months of the game's date, 1 to 24 (6 by default).")]
+        int withinMonths = 6)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var query = new List<string>();
+        Add(query, "competition", competition);
+        Add(query, "withinMonths", withinMonths.ToString());
+
+        var response = await http.GetAsync($"/api/v1/competitions/contracts?{string.Join('&', query)}");
         return await response.ReadContentOrError();
     }
 

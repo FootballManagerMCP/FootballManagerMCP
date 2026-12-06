@@ -2,7 +2,7 @@ namespace FootballManager.Domain.Players;
 
 /// <summary>
 /// A player's contract with his club and what he'd cost, as the game shows the user. Text values are in the game's
-/// display language.
+/// display language. The start date, bonuses and clauses are only read for the user's squad.
 /// </summary>
 public class PlayerContract
 {
@@ -11,6 +11,9 @@ public class PlayerContract
 
     /// <summary>Its term, e.g. "Monthly" (rolling, as amateurs have) or a fixed-term contract.</summary>
     public string? Type { get; set; }
+
+    /// <summary>yyyy-MM-dd.</summary>
+    public string? StartDate { get; set; }
 
     /// <summary>yyyy-MM-dd; null when the contract has no end date (amateur and non-contract terms).</summary>
     public string? EndDate { get; set; }
@@ -26,4 +29,13 @@ public class PlayerContract
 
     /// <summary>E.g. "Not set", "Listed for transfer".</summary>
     public string? TransferStatus { get; set; }
+
+    /// <summary>Paid as he plays: appearance, goal, assist, clean sheet, unused substitute and loyalty bonuses.</summary>
+    public List<ContractTerm> Bonuses { get; set; } = [];
+
+    /// <summary>
+    /// Everything else the contract sets: release clauses (each kind, e.g. one only foreign clubs can pay), a yearly
+    /// wage rise, wage changes on promotion or relegation, a sell-on percentage, season goal or assist bonuses, ...
+    /// </summary>
+    public List<ContractTerm> Clauses { get; set; } = [];
 }

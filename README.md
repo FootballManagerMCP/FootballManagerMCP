@@ -54,7 +54,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 
 | Area | Tool | What it does |
 |---|---|---|
-| Squad | `get_squad` | Your first team: positions, condition, morale, season numbers; attributes on request |
+| Squad | `get_squad` | Your first team: positions, condition, morale, season numbers; attributes, and contracts in full (bonuses, clauses, squad status, loans, promises), on request |
 | | `get_fitness` | Your first team as the Medical Centre sees it, highest injury risk first: condition, sharpness, fatigue, match load, injury risk with its reason, current injury |
 | Tactics | `get_tactics` | Your three tactic slots with the game's effectiveness ratings, and the active one in full |
 | | `get_role_fit` | Every role at a position, and how each of your players rates in it |
@@ -74,10 +74,12 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `run_player_search` | Runs the game's player search with filters (age, positions, grade, quick filters, interest) |
 | | `create_recruitment_focus` / `remove_recruitment_focus` | Adds or removes a recruitment focus |
 | | `scout_player` / `shortlist_player` | Sends a scout to watch a player; adds a player to one of your shortlists (by name) or takes him off |
+| | `shortlist_players` | Adds up to 50 players at once to one of your shortlists (by name) |
 | | `create_shortlist` | Makes a new named shortlist, e.g. for players found with `get_competition_stats` |
 | | `scout_team` | Sends scouts to watch every player of a team, one assignment each |
 | Recruitment | `get_competitions` | The leagues whose stats screens can be read: yours, and those the game plays out on your continent, with their reputation |
 | | `get_competition_stats` | A league's players ranked by any stat of its stats screen (xG, tackles won, passes completed, headers won, saves...), filtered by position, age and minutes, each cross-checked with your scouting and his contract |
+| | `get_expiring_contracts_by_league` | Every player of a league whose contract ends within some months (6 by default), read squad by squad, team by team, with his contract |
 | Trials | `offer_trials` | Offers trials of 1 to 4 weeks to up to 50 players at once (free agents found with the player search, say) |
 | | `end_trials` | Ends trials, or withdraws offers not yet answered, for up to 50 players at once |
 | Training | `get_training` | This week's and next week's sessions, and each player's training position, role, additional focus, intensity and rating |
@@ -99,11 +101,11 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
   request at a time, so nothing else reads or writes while another team is the current one.
 - **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
-  `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) only check and describe the change unless they're called with
+  `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`) only check and describe the change unless they're called with
   `apply: true`. Their descriptions tell the AI to ask you before applying.
 - **Scouting shows its cost first.** Scouting has no price up front: it costs travel and expenses as the scout works.
   The dry runs of `scout_player` and `scout_team` show the season's scouting budget (spent and left) and the game's own
-  confirmation message, and the game's warnings block the change. `scout_team`, `offer_trials` and `end_trials` only
+  confirmation message, and the game's warnings block the change. `scout_team`, `shortlist_players`, `offer_trials` and `end_trials` only
   apply with the number of players you agreed to: if the plan has changed since the dry run, nothing is sent.
 - **No changes during a match.** The plugin refuses every change while a match is being played, and when it can't
   tell whether one is.

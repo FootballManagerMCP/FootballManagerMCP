@@ -4,8 +4,12 @@ using FootballManager.Infrastructure.Dtos.Scouting;
 
 namespace FootballManager.Infrastructure.Dtos.Competitions;
 
-/// <summary>A player's contract with his club and what he'd cost, keyed by the game's property paths.</summary>
-internal sealed class BridgePlayerContractDto
+/// <summary>
+/// A player's contract with his club and what he'd cost, keyed by the game's property paths. Not sealed: a league
+/// squad's player is read with his contract in one go (<see cref="BridgeContractedPlayerDto"/>), and the user's squad
+/// with its contracts in full (<see cref="Players.BridgeSquadContractDto"/>).
+/// </summary>
+internal class BridgePlayerContractDto
 {
     /// <summary>yyyy-MM-dd; the game dates a contract without an end 1900.</summary>
     [JsonPropertyName(CompetitionConstants.ContractEndDate)]

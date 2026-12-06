@@ -70,6 +70,59 @@ public class MappingConfig
         RegisterDatabase(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
+        RegisterSquadContracts(config);
+    }
+
+    // A squad player's contract in full, laid onto the player read on his own: the contract (as a contract read on its
+    // own, plus its start date, bonuses and clauses), his squad status, a loan while he's on one, and the promises still
+    // to keep. The screen shows a value that isn't set as "-".
+    private static void RegisterSquadContracts(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeContractTermDto, ContractTerm>()
+            .Map(dest => dest.Name, src => Text(src.AddOnNameString) ?? string.Empty)
+            .Map(dest => dest.Value, src => Text(src.AddOnValueString))
+            .Map(dest => dest.Details, src => Text(src.AddOnAdditionalInfoString))
+            .Map(dest => dest.IsActive, src => src.IsDisabled != true);
+
+        config.NewConfig<BridgeSquadContractDto, PlayerContract>()
+            .Inherits<BridgePlayerContractDto, PlayerContract>()
+            .Map(dest => dest.StartDate, src => IsBlankDate(src.StartDate) ? null : src.StartDate)
+            .Map(dest => dest.Bonuses, src => src.Bonuses ?? new List<BridgeContractTermDto>())
+            .Map(dest => dest.Clauses, src => src.Clauses ?? new List<BridgeContractTermDto>());
+
+        config.NewConfig<BridgeSquadContractDto, SquadStatus>()
+            .Map(dest => dest.Agreed, src => Shown(src.AgreedPlayingTime))
+            .Map(dest => dest.Future, src => Shown(src.FutureAgreedPlayingTime))
+            .Map(dest => dest.Actual, src => Shown(src.ActualPlayingTime))
+            .Map(dest => dest.ComparedWithAgreed, src => Text(src.ComparedWithAgreed));
+
+        config.NewConfig<BridgeSquadContractDto, PlayerLoan>()
+            .Map(dest => dest.FromClub, src => Text(src.ContractClub))
+            .Map(dest => dest.ToClub, src => Text(src.LoanClub))
+            .Map(dest => dest.StartDate, src => IsBlankDate(src.LoanStartDate) ? null : src.LoanStartDate)
+            .Map(dest => dest.EndDate, src => IsBlankDate(src.LoanEndDate) ? null : src.LoanEndDate)
+            .Map(dest => dest.Wage, src => Shown(src.LoanWage))
+            .Map(dest => dest.WageContribution, src => Text(src.LoanWageContribution))
+            .Map(dest => dest.MonthlyFee, src => Shown(src.LoanMonthlyFee))
+            .Map(dest => dest.UnusedMonthlyFee, src => Shown(src.LoanUnusedMonthlyFee))
+            .Map(dest => dest.Terms, src => src.LoanTerms ?? new List<BridgeContractTermDto>())
+            .Map(dest => dest.Options, src => src.LoanOptions ?? new List<BridgeContractTermDto>());
+
+        config.NewConfig<BridgePromiseDto, PlayerPromise>()
+            .Map(dest => dest.Title, src => Text(src.InteractionPromiseTitle) ?? string.Empty)
+            .Map(dest => dest.Details, src => Text(src.InteractionPromiseDescription))
+            .Map(dest => dest.StartDate, src => IsBlankDate(src.StartDate) ? null : src.StartDate)
+            .Map(dest => dest.EndDate, src => IsBlankDate(src.EndDate) ? null : src.EndDate)
+            .Map(dest => dest.DaysRemaining, src => src.InteractionPromiseDaysRemaining)
+            .Map(dest => dest.Progress, src => Text(src.InteractionPromiseStatusText));
+
+        // Onto the player already read: only these four are his contract's.
+        config.NewConfig<BridgeSquadContractDto, Player>()
+            .IgnoreNonMapped(true)
+            .Map(dest => dest.Contract, src => src)
+            .Map(dest => dest.SquadStatus, src => src)
+            .Map(dest => dest.Loan, src => src, src => src.LoanIsValid == true)
+            .Map(dest => dest.Promises, src => src.Promises ?? new List<BridgePromiseDto>());
     }
 
     // A competition's stats screen, and the contract of a player in it as the game shows the user.
@@ -104,6 +157,13 @@ public class MappingConfig
             .Map(dest => dest.TransferStatus, src => src.TransferStatus == null || src.TransferStatus.TransferStatusDescription == null
                 ? null
                 : Text(src.TransferStatus.TransferStatusDescription.Text));
+
+        // A squad's player comes with his contract in the same record, which maps as a contract read on its own.
+        config.NewConfig<BridgeContractedPlayerDto, ContractedPlayer>()
+            .Map(dest => dest.Id, src => src.Id ?? 0)
+            .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            .Map(dest => dest.Positions, src => src.Positions == null ? new List<PitchPosition>() : PositionMasks.All(src.Positions.Value))
+            .Map(dest => dest.Contract, src => (BridgePlayerContractDto)src);
     }
 
     // A player's training as his individual training screen shows it: the position and role he trains in (those he plays
@@ -652,6 +712,12 @@ public class MappingConfig
     private static string? Display(BridgeSortedValueDto? value)
     {
         return value is null ? null : Text(value.DisplayValue);
+    }
+
+    // A value a screen shows as "-" isn't set.
+    private static string? Shown(BridgeSortedValueDto? value)
+    {
+        return Display(value) is { } text && text != UnknownAmount ? text : null;
     }
 
     // "7,76M € - 9,21M €", or the one value when both ends are the same (a fully scouted player).

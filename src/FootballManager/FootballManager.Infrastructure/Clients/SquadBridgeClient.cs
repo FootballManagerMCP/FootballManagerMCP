@@ -16,6 +16,7 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         IReadOnlyCollection<AttributeDefinition> attributes,
         bool includeAbility,
         bool includeStats,
+        bool includeContract,
         CancellationToken cancellationToken = default)
     {
         var human = await bridge.GetRecordAsync<BridgeHumanDto>(
@@ -25,16 +26,40 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var squad = await bridge.GetSquadAsync<BridgePlayerDto>(
             PlayerPaths(attributes, includeAbility, includeStats), cancellationToken);
 
-        return new Squad
+        var players = squad.Items
+            .Select(p => p.Values)
+            .ToList()
+            .BuildAdapter()
+            .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
+            .AdaptToType<List<Player>>();
+
+        if (includeContract)
         {
-            TeamName = human.Values.TeamName ?? string.Empty,
-            Players = squad.Items
-                .Select(p => p.Values)
-                .ToList()
-                .BuildAdapter()
-                .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
-                .AdaptToType<List<Player>>()
-        };
+            await AddContractsAsync(players, cancellationToken);
+        }
+
+        return new Squad { TeamName = human.Values.TeamName ?? string.Empty, Players = players };
+    }
+
+    // The contracts come in a read of their own, matched to the players by id: they'd otherwise mix with the attribute
+    // bounds a player's record collects by name.
+    private async Task AddContractsAsync(List<Player> players, CancellationToken cancellationToken)
+    {
+        var contracts = (await bridge.GetSquadAsync<BridgeSquadContractDto>(
+                ContractConstants.SquadProperties, cancellationToken, gapsExpected: true))
+            .Items
+            .Select(item => item.Values)
+            .Where(contract => contract.Id is not null)
+            .DistinctBy(contract => contract.Id)
+            .ToDictionary(contract => contract.Id!.Value);
+
+        foreach (var player in players)
+        {
+            if (contracts.TryGetValue(player.Id, out var contract))
+            {
+                contract.Adapt(player);
+            }
+        }
     }
 
     private static List<string> PlayerPaths(
