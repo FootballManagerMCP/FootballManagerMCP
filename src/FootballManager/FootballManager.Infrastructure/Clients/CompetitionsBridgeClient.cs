@@ -16,12 +16,15 @@ namespace FootballManager.Infrastructure.Clients;
 // Reads competitions' stats screens through the MCPFM plugin. A competition is reached through a list holding it (the
 // user's league from his club; the others through the user's continent's nations and their leagues), read with the
 // stat's table and stage as contexts. A table's players are read in full from their rows, with the user's manager and
-// team as contexts, so the game answers with what the club's scouting knows of them.
+// team as contexts, so the game answers with what the club's scouting knows of them. A competition's teams are its
+// TeamList, each read squad by squad.
 internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary vocabulary, CompetitionPlaces places)
     : ICompetitionsGameClient
 {
     // Shared by every request: two tool calls at once would otherwise read tables side by side.
     private static readonly SemaphoreSlim TableReads = new(1, 1);
+
+    private const int SquadsAtOnce = 4;
 
     // Where each known competition is, by id, once listed.
     private readonly Dictionary<int, string> _paths = [];
@@ -191,6 +194,95 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
             Player = player,
             Contract = terms[index].Values.Adapt<PlayerContract>()
         }).ToList();
+    }
+
+    // The squads a few at a time: a league's dozen take seconds one after another, and all at once they'd crowd the plugin.
+    public async Task<List<CompetitionSquad>> GetSquadsAsync(int competitionId, CancellationToken cancellationToken = default)
+    {
+        var teamList = $"{await PathAsync(competitionId, cancellationToken)}.{CompetitionConstants.TeamList}";
+        var teams = await bridge.GetListAsync<BridgeTeamDto>(
+            ForMen(BridgeQuery.FromHuman()).List(teamList).Props([GameConstants.UniqueId, GameConstants.Name]),
+            cancellationToken,
+            gapsExpected: true);
+
+        var listed = teams.Items
+            .Select((team, index) => (team.Values, Path: TeamConstants.Item(teamList, index)))
+            .Where(team => team.Values is { Id: not null, Name: not null })
+            .ToList();
+
+        var squads = new CompetitionSquad[listed.Count];
+
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, listed.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = SquadsAtOnce, CancellationToken = cancellationToken },
+            async (index, token) =>
+            {
+                var (team, path) = listed[index];
+
+                squads[index] = new CompetitionSquad
+                {
+                    TeamId = team.Id!.Value,
+                    TeamName = team.Name!,
+                    Players = await SquadAsync(path, token)
+                };
+            });
+
+        return squads.ToList();
+    }
+
+    public async Task<DateOnly?> GetTodayAsync(CancellationToken cancellationToken = default)
+    {
+        var today = await bridge.GetRecordAsync<BridgeGameDateDto>(
+            BridgeQuery.FromGame().Props([CompetitionConstants.Today]), cancellationToken);
+
+        return DateOnly.TryParseExact(today.Values.Today, MatchConstants.DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date
+            : null;
+    }
+
+    // A team's players with their contracts, read with the user's manager and team as contexts as the game's screens
+    // do, so it answers what the club knows (the wage, the value). Busy with other squads, the game can answer a row
+    // before it has bound it: the squad is read once more, and a player still unanswered is left out. Each player read
+    // can be shortlisted or scouted from his squad next.
+    private async Task<List<ContractedPlayer>> SquadAsync(string teamPath, CancellationToken cancellationToken)
+    {
+        var squad = $"{teamPath}.{TeamConstants.Players}";
+        var rows = await SquadRowsAsync(squad, gapsExpected: true, cancellationToken);
+
+        if (rows.Any(Unanswered))
+        {
+            rows = await SquadRowsAsync(squad, gapsExpected: false, cancellationToken);
+        }
+
+        var players = rows.Where(row => !Unanswered(row)).Select(row => row.Values.Adapt<ContractedPlayer>()).ToList();
+
+        foreach (var player in players)
+        {
+            places.Remember(player.Id, new PlayerPlace(
+                GameConstants.HumanRoot,
+                $"{squad}[{GameConstants.UniqueId}={player.Id.ToString(CultureInfo.InvariantCulture)}]",
+                Contexts: [new(CompetitionConstants.GenderContext, CompetitionConstants.Men)]));
+        }
+
+        return players;
+    }
+
+    private async Task<List<BridgeRecordDto<BridgeContractedPlayerDto>>> SquadRowsAsync(
+        string squad, bool gapsExpected, CancellationToken cancellationToken)
+    {
+        var rows = await bridge.GetListAsync<BridgeContractedPlayerDto>(
+            ForMen(BridgeQuery.FromHuman()).List(squad).WithHumanAndTeam().Props(CompetitionConstants.SquadPlayerProperties),
+            cancellationToken,
+            gapsExpected);
+
+        return rows.Items;
+    }
+
+    // Without his id or his contract's end, a player can't be listed or told apart from one whose contract has none.
+    private static bool Unanswered(BridgeRecordDto<BridgeContractedPlayerDto> row)
+    {
+        return row.Values.Id is null
+               || (row.Pending ?? []).Any(path => path is CompetitionConstants.ContractEndDate or CompetitionConstants.ContractHasEndDate);
     }
 
     // A row whose player the game didn't answer is left out; its rank still counts for the rows below it.
