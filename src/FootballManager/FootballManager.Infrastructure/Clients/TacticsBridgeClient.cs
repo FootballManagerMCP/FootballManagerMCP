@@ -16,7 +16,8 @@ namespace FootballManager.Infrastructure.Clients;
 // Reads the user's tactics through the MCPFM plugin, the way the game's tactics and tactical effectiveness screens do.
 // Nothing in the game is switched or changed: the inactive slots are read through their effectiveness screens.
 internal sealed class TacticsBridgeClient(
-    GameBridge bridge, GameVocabulary vocabulary, TeamInstructionReader teamInstructionReader) : ITacticsGameClient
+    GameBridge bridge, GameVocabulary vocabulary, TeamInstructionReader teamInstructionReader,
+    PlayerInstructionReader playerInstructionReader) : ITacticsGameClient
 {
     private const int SlotCount = 3;
     private const int LineupSize = 11;
@@ -38,6 +39,7 @@ internal sealed class TacticsBridgeClient(
         var slots = SlotsAsync(settings, cancellationToken);
 
         await Task.WhenAll(keys, team, inPossessionFormation, outOfPossessionFormation, instructions, lineup, slots);
+        await AddInstructionsAsync(await lineup, cancellationToken);
 
         var names = await keys;
         var withBall = await inPossessionFormation;
@@ -245,6 +247,47 @@ internal sealed class TacticsBridgeClient(
             Rating = slot.Rating.Adapt<Rating?>(),
             RoleOptions = roles.BuildAdapter().AddParameters(MappingConfig.RoleKeysParameter, keys).AdaptToType<List<RoleRating>>()
         };
+    }
+
+    // Every slot's player instructions in both phases, read together once the tactic's other reads are done: alongside
+    // the role tables, more of them come back unanswered and have to be read again.
+    private async Task AddInstructionsAsync(List<LineupPosition> lineup, CancellationToken cancellationToken)
+    {
+        await Task.WhenAll(lineup.SelectMany(position => new[]
+        {
+            AddAsync(position.InPossession, position.Index, inPossession: true),
+            AddAsync(position.OutOfPossession, position.Index, inPossession: false)
+        }));
+
+        async Task AddAsync(PositionAssignment assignment, int index, bool inPossession)
+        {
+            assignment.Instructions = await InstructionsAsync(index, inPossession, cancellationToken);
+        }
+    }
+
+    // The slot's player instructions that are set, in one phase. The game only has their catalog once its tactics
+    // screen has been opened: until then they can't be told apart, and are left out rather than shown as none.
+    private async Task<List<PlayerInstruction>?> InstructionsAsync(int index, bool inPossession, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var held = await playerInstructionReader.ReadAsync(index, inPossession, cancellationToken);
+
+            return held
+                .Where(setting => setting.Option != 0)
+                .Select(setting => new PlayerInstruction
+                {
+                    Group = setting.Group.Group!,
+                    Key = PlayerInstructionReader.OptionKey(setting.Group, setting.Option)!,
+                    Label = setting.Group.Options.FirstOrDefault(option => option.Id == setting.Option)?.Name,
+                    Locked = setting.Locked
+                })
+                .ToList();
+        }
+        catch (GameUnavailableException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     private async Task<List<TacticSlot>> SlotsAsync(BridgeTacticOverviewDto settings, CancellationToken cancellationToken)

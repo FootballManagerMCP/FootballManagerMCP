@@ -8,5 +8,8 @@ public enum EditStepStatus
     Failed,
 
     /// <summary>Not tried, because an earlier step failed.</summary>
-    Skipped
+    Skipped,
+
+    /// <summary>The tactic already holds what was asked (the role may set it): nothing to write.</summary>
+    Unchanged
 }
