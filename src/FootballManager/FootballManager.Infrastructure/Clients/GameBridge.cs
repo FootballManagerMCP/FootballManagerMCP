@@ -41,13 +41,17 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
     }
 
     /// <summary>The user's first-team players, one record each; "contexts" passes the user's manager and team.</summary>
-    public async Task<BridgeListDto<TValues>> GetSquadAsync<TValues>(IEnumerable<string> paths, CancellationToken cancellationToken)
-        where TValues : new()
+    /// <param name="gapsExpected">As for <see cref="GetListAsync{TValues}"/>: e.g. a loan's clubs, for players not on one.</param>
+    public async Task<BridgeListDto<TValues>> GetSquadAsync<TValues>(
+        IEnumerable<string> paths, CancellationToken cancellationToken, bool gapsExpected = false) where TValues : new()
     {
         var squad = await GetAsync<BridgeListDto<TValues>>(
             $"/squad?contexts=true&props={Uri.EscapeDataString(string.Join(',', paths))}", cancellationToken);
 
-        LogUnanswered(squad.Items);
+        if (!gapsExpected)
+        {
+            LogUnanswered(squad.Items);
+        }
         return squad;
     }
 

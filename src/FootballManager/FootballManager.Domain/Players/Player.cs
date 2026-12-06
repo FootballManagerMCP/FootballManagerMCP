@@ -38,6 +38,17 @@ public class Player
     /// <summary>Only filled when asked for.</summary>
     public PlayerSeasonStats? SeasonStats { get; set; }
 
+    /// <summary>Only filled when asked for, with the squad status, loan and promises below.</summary>
+    public PlayerContract? Contract { get; set; }
+
+    public SquadStatus? SquadStatus { get; set; }
+
+    /// <summary>Set while he's on loan, at the club or away from it.</summary>
+    public PlayerLoan? Loan { get; set; }
+
+    /// <summary>The promises the user's manager has made him and still has to keep.</summary>
+    public List<PlayerPromise> Promises { get; set; } = [];
+
     /// <summary>Hidden. Only requested when the user agreed to see hidden data; null when the game masks it.</summary>
     public int? CurrentAbility { get; set; }
 
