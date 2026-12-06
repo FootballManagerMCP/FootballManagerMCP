@@ -8,6 +8,9 @@ public class PlayerContractResponse
     /// <summary>Its term: monthly (rolling) or a fixed-term contract.</summary>
     public string? Type { get; set; }
 
+    /// <summary>yyyy-MM-dd; only for the user's squad.</summary>
+    public string? StartDate { get; set; }
+
     /// <summary>yyyy-MM-dd; left out when the contract has no end date.</summary>
     public string? EndDate { get; set; }
 
@@ -21,4 +24,10 @@ public class PlayerContractResponse
     public long? AskingPrice { get; set; }
 
     public string? TransferStatus { get; set; }
+
+    /// <summary>Appearance, goal, clean sheet, loyalty, ... bonuses; only for the user's squad, left out when there are none.</summary>
+    public List<ContractTermResponse>? Bonuses { get; set; }
+
+    /// <summary>Release clauses, wage rises, sell-on, ...; only for the user's squad, left out when there are none.</summary>
+    public List<ContractTermResponse>? Clauses { get; set; }
 }

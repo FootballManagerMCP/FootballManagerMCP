@@ -34,7 +34,20 @@ public class MappingConfig
 
         config.NewConfig<Player, PlayerResponse>()
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
-            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes));
+            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
+            .Map(dest => dest.Promises, src => src.Promises.Count > 0 ? src.Promises : null);
+
+        // Empty lists are left out: a contract read outside the squad has no bonuses or clauses.
+        config.NewConfig<PlayerContract, PlayerContractResponse>()
+            .Map(dest => dest.Bonuses, src => src.Bonuses.Count > 0 ? src.Bonuses : null)
+            .Map(dest => dest.Clauses, src => src.Clauses.Count > 0 ? src.Clauses : null);
+
+        config.NewConfig<PlayerLoan, PlayerLoanResponse>()
+            .Map(dest => dest.Terms, src => src.Terms.Count > 0 ? src.Terms : null)
+            .Map(dest => dest.Options, src => src.Options.Count > 0 ? src.Options : null);
+
+        config.NewConfig<ContractTerm, ContractTermResponse>()
+            .Map(dest => dest.Inactive, src => src.IsActive ? (bool?)null : true);
 
         Rounded(config.NewConfig<PlayerSeasonStats, PlayerSeasonStatsResponse>());
 

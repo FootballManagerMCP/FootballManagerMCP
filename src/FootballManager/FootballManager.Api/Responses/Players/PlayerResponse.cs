@@ -26,6 +26,17 @@ public class PlayerResponse
     /// <summary>This season, all competitive matches for the club together.</summary>
     public PlayerSeasonStatsResponse? SeasonStats { get; set; }
 
+    /// <summary>Only when asked for, with the squad status, loan and promises.</summary>
+    public PlayerContractResponse? Contract { get; set; }
+
+    public SquadStatusResponse? SquadStatus { get; set; }
+
+    /// <summary>Only while he's on loan, at the club or away from it.</summary>
+    public PlayerLoanResponse? Loan { get; set; }
+
+    /// <summary>The promises still to keep; left out when there are none.</summary>
+    public List<PlayerPromiseResponse>? Promises { get; set; }
+
     public int? CurrentAbility { get; set; }
     public int? PotentialAbility { get; set; }
 }
