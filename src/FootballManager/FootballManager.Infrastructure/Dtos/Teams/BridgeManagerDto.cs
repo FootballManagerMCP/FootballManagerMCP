@@ -3,20 +3,6 @@ using FootballManager.Infrastructure.Constants;
 
 namespace FootballManager.Infrastructure.Dtos.Teams;
 
-internal sealed class BridgeTacticalStyleValuesDto
-{
-    [JsonPropertyName(PreparationConstants.TacticalStyle)]
-    public BridgeTacticalStyleDto? Style { get; set; }
-}
-
-internal sealed class BridgeTacticalStyleDto
-{
-    public string? TacticalStyleName { get; set; }
-    public string? TacticalStyleString { get; set; }
-    public List<long>? InPossessionInstructionList { get; set; }
-    public List<long>? OutOfPossessionInstructionList { get; set; }
-}
-
 /// <summary>A team's manager, read through the team.</summary>
 internal sealed class BridgeManagerDto
 {
@@ -64,9 +50,4 @@ internal sealed class BridgeManagerDto
 
     [JsonPropertyName(PreparationConstants.TendsNotTo)]
     public List<BridgeTendencyDto>? TendsNotTo { get; set; }
-}
-
-internal sealed class BridgeTendencyDto
-{
-    public string? DisplayString { get; set; }
 }
