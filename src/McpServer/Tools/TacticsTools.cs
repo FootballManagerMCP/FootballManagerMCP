@@ -15,8 +15,11 @@ public static class TacticsTools
                  "next-match outlook, the assistant's advice and any warnings), each slot's eleven positions with role " +
                  "abbreviations and the player the game would put there; and the active tactic in full: formations in " +
                  "and out of possession, mentality, style, team instructions, and per lineup slot the player, their " +
-                 "position and role in each phase, their rating in that role, and their rating in every other role " +
-                 "available at that position. Effectiveness scores are 0-100; role ratings are 0-20 (the game's stars, " +
+                 "position and role in each phase, their rating in that role, their rating in every other role " +
+                 "available at that position, and the player instructions the slot holds in that phase (each group " +
+                 "set to an option; 'locked' when the role or position sets it, so only a role change changes it; " +
+                 "absent when the game can't list them yet, until its tactics screen has been opened). Effectiveness " +
+                 "scores are 0-100; role ratings are 0-20 (the game's stars, " +
                  "20 = five stars). Inactive slots are rated with the current eleven moved into that tactic by slot " +
                  "index, which is what switching would do, so a player can look misplaced there. Positions use FM's " +
                  "English codes with L/R for the side of a central line (DCL, MCR). Settings and roles come with keys " +
@@ -82,7 +85,9 @@ public static class TacticsTools
                  "The game applies changes in its own order: switching to the slot, style, mentality, team " +
                  "instructions, formations, then the lineup (picks, position moves, roles, player instructions), then the " +
                  "bench (substitutes); the " +
-                 "first failed step stops the rest, and the answer reports each step as Done, Failed or Skipped. " +
+                 "first failed step stops the rest, and the answer reports each step as Done, Failed or Skipped, and " +
+                 "each setting asked for that the tactic already holds as Unchanged (a role can set a player " +
+                 "instruction itself: playmakers take more risks). " +
                  "Effects to tell the user about: writing a slot makes it the tactic the team plays, and it stays " +
                  "active afterwards; a new style resets the mentality and every team instruction to that style's own " +
                  "(the ones given here are set after it); a formation change makes the game put players in other slots " +

@@ -17,11 +17,11 @@ namespace FootballManager.Infrastructure.Clients;
 // screen's binding or event, given the game's id for the key asked for. Every write reads the value back, so the
 // answer says what the game holds, not what was sent.
 internal sealed class TacticEditorBridgeClient(
-    GameBridge bridge, GameVocabulary vocabulary, TeamInstructionReader teamInstructionReader) : ITacticEditorGameClient
+    GameBridge bridge, GameVocabulary vocabulary, TeamInstructionReader teamInstructionReader,
+    PlayerInstructionReader playerInstructionReader) : ITacticEditorGameClient
 {
     private const int SlotCount = 3;
     private const int LineupSize = 11;
-    private const string NoInstruction = "None";
 
     // A slot switch shows a few frames after its event.
     private static readonly TimeSpan SwitchTimeout = TimeSpan.FromSeconds(5);
@@ -165,28 +165,11 @@ internal sealed class TacticEditorBridgeClient(
     public async Task<Dictionary<string, PlayerInstructionSetting>> GetPlayerInstructionsAsync(
         int index, bool inPossession, CancellationToken cancellationToken = default)
     {
-        var groups = vocabulary.PlayerInstructionsAsync(cancellationToken);
-        var values = bridge.GetListAsync<BridgeInstructionValueDto>(
-            OnTactic()
-                .Context(TacticConstants.TeamSelectionIndex, index)
-                .Context(TacticConstants.InPossession, inPossession)
-                .Each(TacticConstants.PlayerInstructionGroupId, 0, TacticConstants.PlayerInstructionGroupCount - 1)
-                .Props([TacticConstants.SelectedPlayerInstruction, TacticConstants.PlayerInstructionLocked]),
-            cancellationToken,
-            gapsExpected: true);
+        var held = await playerInstructionReader.ReadAsync(index, inPossession, cancellationToken);
 
-        await Task.WhenAll(groups, values);
-
-        // The rows come in group id order.
-        var held = (await values).Items;
-
-        return (await groups)
-            .Where(group => group.Group is not null && group.GroupId is not null && InPhase(group, inPossession))
-            .ToDictionary(group => group.Group!, group =>
-            {
-                var value = held.ElementAtOrDefault(group.GroupId!.Value)?.Values;
-                return new PlayerInstructionSetting(PlayerInstructionKey(group, value?.PlayerInstruction), value?.PlayerInstructionLocked == true);
-            });
+        return held.ToDictionary(
+            setting => setting.Group.Group!,
+            setting => new PlayerInstructionSetting(PlayerInstructionReader.OptionKey(setting.Group, setting.Option), setting.Locked));
     }
 
     public async Task SwitchSlotAsync(int slot, CancellationToken cancellationToken = default)
@@ -341,7 +324,7 @@ internal sealed class TacticEditorBridgeClient(
     {
         var entry = (await vocabulary.PlayerInstructionsAsync(cancellationToken)).FirstOrDefault(g => g.Group == group)
             ?? throw new GameRejectedException($"The game has no player instruction group '{group}'.");
-        var choice = option == NoInstruction
+        var choice = option == PlayerInstructionReader.NoInstruction
             ? 0UL
             : entry.Options.FirstOrDefault(o => o.Option is not null && TacticKeys.PlayerInstructionKey(o.Option) == option)?.Id
               ?? throw new GameRejectedException($"{group} has no instruction '{option}'.");
@@ -353,7 +336,9 @@ internal sealed class TacticEditorBridgeClient(
                 .Context(TacticConstants.PlayerInstructionGroupId, entry.GroupId ?? -1),
             TacticConstants.SelectedPlayerInstruction, Format(choice), cancellationToken);
 
-        return new WriteOutcome(PlayerInstructionKey(entry, ValueOf(result.Before)), PlayerInstructionKey(entry, ValueOf(result.After)));
+        return new WriteOutcome(
+            PlayerInstructionReader.OptionKey(entry, ValueOf(result.Before)),
+            PlayerInstructionReader.OptionKey(entry, ValueOf(result.After)));
     }
 
     private static BridgeQuery OnTactic()
@@ -471,22 +456,6 @@ internal sealed class TacticEditorBridgeClient(
     private static BridgeOptionDto? Unwrap(BridgeOptionDto? option)
     {
         return option?.RowData ?? option;
-    }
-
-    private static bool InPhase(BridgePlayerInstructionGroupDto group, bool inPossession)
-    {
-        return TacticConstants.OutOfPossessionInstructionGroups.Contains(group.Group) != inPossession;
-    }
-
-    private static string? PlayerInstructionKey(BridgePlayerInstructionGroupDto group, ulong? id)
-    {
-        if (id is null)
-        {
-            return null;
-        }
-
-        var option = group.Options.FirstOrDefault(o => o.Id == id)?.Option;
-        return id == 0 ? NoInstruction : option is null ? Format(id.Value) : TacticKeys.PlayerInstructionKey(option);
     }
 
     private static WriteOutcome Outcome(BridgeWriteResultDto result, IReadOnlyDictionary<long, string> names)
