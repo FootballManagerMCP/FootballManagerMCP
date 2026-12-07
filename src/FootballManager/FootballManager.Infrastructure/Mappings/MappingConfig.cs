@@ -1,6 +1,7 @@
 using System.Globalization;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
+using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
@@ -13,6 +14,7 @@ using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Competitions;
 using FootballManager.Infrastructure.Dtos.Database;
+using FootballManager.Infrastructure.Dtos.Finances;
 using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Messages;
 using FootballManager.Infrastructure.Dtos.Players;
@@ -71,6 +73,97 @@ public class MappingConfig
         RegisterTraining(config);
         RegisterCompetitions(config);
         RegisterSquadContracts(config);
+        RegisterFinances(config);
+    }
+
+    // The club's finance screens. A screen the game doesn't let the user's manager see (its flag false) is left out;
+    // a flag the game didn't answer doesn't hide anything. The lists' rules are FinanceRows'.
+    private static void RegisterFinances(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeFinancesDto, ClubFinances>()
+            .Map(dest => dest.ClubName, src => src.Name ?? string.Empty)
+            .Map(dest => dest.Balance, src => src.CanViewReport != false ? src.Balance : null)
+            .Map(dest => dest.TransferBudget, src => src.CanViewBudgets != false ? src.TransferBudget : null)
+            .Map(dest => dest.TransferSpendingThisSeason, src => src.CanViewReport != false ? src.TransferSpending : null)
+            .Map(dest => dest.Wages, src => src, src => src.CanViewWages != false)
+            .Map(dest => dest.ThisSeason, src => src, src => src.CanViewReport != false)
+            .Map(dest => dest.LastSeason, src => new FinancePeriod
+            {
+                Income = src.IncomeLastSeason,
+                Expenditure = src.ExpenditureLastSeason
+            }, src => src.CanViewReport != false)
+            .Map(dest => dest.Debts, src => src, src => src.CanViewDebts != false)
+            .Map(dest => dest.Projections, src => src.CanViewProjections != false
+                ? FinanceRows.Projections(src)
+                : new List<FinanceProjection>());
+
+        config.NewConfig<BridgeFinancesDto, WageBill>()
+            .Map(dest => dest.WeeklyBudget, src => src.WageBudget)
+            .Map(dest => dest.WeeklySpending, src => src.WageSpending == null ? null : (long?)Math.Round(src.WageSpending.Value))
+            .Map(dest => dest.WeeklyCommitted, src => src.WageCommitted)
+            .Map(dest => dest.WeeklyRemaining, src => src.WageRemaining)
+            .Map(dest => dest.BudgetUsedPercentage, src => src.WagesScreen == null || src.WagesScreen.WageBudgetPercentage == null
+                ? null
+                : (double?)Math.Round(src.WagesScreen.WageBudgetPercentage.Value, 1))
+            .Map(dest => dest.Budget, src => src.WagesScreen == null ? null : Text(src.WagesScreen.CurrentWageBudgetValueWithText))
+            .Map(dest => dest.Spending, src => src.WagesScreen == null ? null : Text(src.WagesScreen.CurrentWageTotalValueWithText))
+            .Map(dest => dest.Committed, src => src.WagesScreen == null ? null : Text(src.WagesScreen.CommittedWageTotalValueWithText))
+            .Map(dest => dest.NextSeasonBudget, src => src.WagesScreen == null ? null : Text(src.WagesScreen.NextSeasonWageBudgetValueWithText))
+            .Map(dest => dest.BySquadStatus, src => FinanceRows.SquadStatuses(src.WagesScreen == null ? null : src.WagesScreen.PlayerTypeWageData));
+
+        config.NewConfig<BridgeSquadStatusWagesDto, SquadStatusWages>()
+            .Map(dest => dest.SquadStatus, src => src.Name ?? string.Empty)
+            .Map(dest => dest.Players, src => src.Quantity ?? 0)
+            .Map(dest => dest.WeeklyTotal, src => src.TotalBasicWageValue)
+            .Map(dest => dest.Total, src => Text(src.TotalBasicWage))
+            .Map(dest => dest.Average, src => Text(src.AverageBasicWage))
+            .Map(dest => dest.Highest, src => Text(src.HighestBasicWage))
+            .Map(dest => dest.AdvisedMaximum, src => Text(src.AdvisedMaxBasicWage))
+            .Map(dest => dest.IsOverWages, src => src.IsOverWages ?? false);
+
+        // Income and spending are on the overview; their lines on the income and expenditure screens.
+        config.NewConfig<BridgeFinancesDto, FinancePeriod>()
+            .Map(dest => dest.Income, src => src.IncomeThisSeason)
+            .Map(dest => dest.Expenditure, src => src.ExpenditureThisSeason)
+            .Map(dest => dest.IncomeLines, src => src.CanViewIncome != false
+                ? FinanceRows.WithMoney(src.IncomeLines)
+                : new List<BridgeFinanceLineDto>())
+            .Map(dest => dest.ExpenditureLines, src => src.CanViewExpenditure != false
+                ? FinanceRows.WithMoney(src.ExpenditureLines)
+                : new List<BridgeFinanceLineDto>());
+
+        config.NewConfig<BridgeFinanceLineDto, FinanceLine>()
+            .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            .Map(dest => dest.Amount, src => src.PropertyValue ?? 0)
+            .Map(dest => dest.Display, src => Text(src.DisplayValue))
+            .Map(dest => dest.MonthOnMonthChange, src => src.MonthToMonthPercentage);
+
+        config.NewConfig<BridgeFinancesDto, ClubDebts>()
+            .Map(dest => dest.Total, src => src.TotalDebt)
+            .Map(dest => dest.Net, src => src.NetDebt)
+            .Map(dest => dest.TransferDebt, src => src.TransferDebt)
+            .Map(dest => dest.Loans, src => FinanceRows.Loans(src.Loans));
+
+        // A clause's player comes from its row, set by the client. Only instalments have payments or months left.
+        config.NewConfig<BridgeTransferClauseDto, TransferClause>()
+            .Ignore(dest => dest.PlayerId)
+            .Map(dest => dest.Player, src => string.Empty)
+            .Map(dest => dest.Kind, src => Text(src.ClauseDescriptionTitle) ?? string.Empty)
+            .Map(dest => dest.Value, src => Text(src.ClauseValueString))
+            .Map(dest => dest.PaymentsLeft, src => src.ClauseNumberPaymentsLeft > 0 ? src.ClauseNumberPaymentsLeft : null)
+            .Map(dest => dest.MonthsLeft, src => src.ClauseNumberMonthsLeft > 0 ? src.ClauseNumberMonthsLeft : null)
+            .Map(dest => dest.IsPaidByClub, src => src.HumanIsBuying == true)
+            .Map(dest => dest.Details, src => OneLine(src.ClauseDescriptionString));
+
+        config.NewConfig<BridgeLoanDto, ClubLoan>()
+            .Map(dest => dest.Title, src => src.Title ?? string.Empty)
+            .Map(dest => dest.Amount, src => src.PropertyValue)
+            .Map(dest => dest.Borrowed, src => Text(src.OriginalDebt))
+            .Map(dest => dest.Remaining, src => Text(src.RemainingDebt))
+            .Map(dest => dest.MonthlyRepayment, src => Text(src.PayablePerMonth))
+            .Map(dest => dest.Interest, src => Text(src.Interest))
+            .Map(dest => dest.StartDate, src => src.HasStartDate == true && !IsBlankDate(src.StartDate) ? src.StartDate : null)
+            .Map(dest => dest.EndDate, src => src.HasEndDate == true && !IsBlankDate(src.EndDate) ? src.EndDate : null);
     }
 
     // A squad player's contract in full, laid onto the player read on his own: the contract (as a contract read on its

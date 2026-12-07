@@ -3,6 +3,7 @@ using FootballManager.Api.Responses.Competitions;
 using FootballManager.Api.Requests.Tactics.Editing;
 using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Database;
+using FootballManager.Api.Responses.Finances;
 using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Players;
@@ -13,6 +14,7 @@ using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Training;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
+using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
@@ -71,6 +73,7 @@ public class MappingConfig
         RegisterMessages(config);
         RegisterTraining(config);
         RegisterCompetitions(config);
+        RegisterFinances(config);
 
         config.NewConfig<DatabaseSearch, DatabaseSearchResponse>()
             .Map(dest => dest.Count, src => src.Results.Count);
@@ -99,6 +102,29 @@ public class MappingConfig
         config.NewConfig<SetTrainingRequest, TrainingEdits>()
             .Map(dest => dest.Players, src => src.Players ?? new List<PlayerTrainingRequest>())
             .Map(dest => dest.Sessions, src => src.Sessions ?? new List<SessionRequest>());
+    }
+
+    // Empty lists are left out, and a squad status's wages are only flagged when the game flags them.
+    private static void RegisterFinances(TypeAdapterConfig config)
+    {
+        config.NewConfig<ClubFinances, ClubFinancesResponse>()
+            .Map(dest => dest.Currency, src => ClubFinances.Currency)
+            .Map(dest => dest.TransferClauses, src => src.TransferClauses.Count > 0 ? src.TransferClauses : null)
+            .Map(dest => dest.Projections, src => src.Projections.Count > 0 ? src.Projections : null);
+
+        config.NewConfig<WageBill, WageBillResponse>()
+            .Map(dest => dest.BySquadStatus, src => src.BySquadStatus.Count > 0 ? src.BySquadStatus : null);
+
+        config.NewConfig<SquadStatusWages, SquadStatusWagesResponse>()
+            .Map(dest => dest.IsOverWages, src => src.IsOverWages ? true : (bool?)null);
+
+        config.NewConfig<FinancePeriod, FinancePeriodResponse>()
+            .Map(dest => dest.IncomeLines, src => src.IncomeLines.Count > 0 ? src.IncomeLines : null)
+            .Map(dest => dest.ExpenditureLines, src => src.ExpenditureLines.Count > 0 ? src.ExpenditureLines : null);
+
+        config.NewConfig<ClubDebts, ClubDebtsResponse>()
+            .Map(dest => dest.Loans, src => src.Loans.Count > 0 ? src.Loans : null)
+            .Map(dest => dest.Instalments, src => src.Instalments.Count > 0 ? src.Instalments : null);
     }
 
     // A player's stats come keyed by stat, which reads shorter than a list in long player lists.
