@@ -55,6 +55,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | Area | Tool | What it does |
 |---|---|---|
 | Squad | `get_squad` | Your first team: positions, condition, morale, season numbers; attributes, and contracts in full (bonuses, clauses, squad status, loans, promises), on request |
+| | `get_fitness` | Your first team as the Medical Centre sees it, highest injury risk first: condition, sharpness, fatigue, match load, injury risk with its reason, current injury |
 | Tactics | `get_tactics` | Your three tactic slots with the game's effectiveness ratings, and the active one in full |
 | | `get_role_fit` | Every role at a position, and how each of your players rates in it |
 | | `get_tactic_options` | Every style, mentality, formation and instruction a tactic can take |
@@ -62,6 +63,12 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | Matches | `get_matches` | Your season so far, match by match, with the shape you played |
 | | `get_match` | One match in depth: both teams' numbers, goals, red cards, shoot-outs, substitutions, every player's position, role and stats, and the game's post-match analysis |
 | Opponents | `get_team` | A scouting report on any team: record, style home and away, usual shapes and starters, squad |
+| | `get_opposition_report` | The opposition report for any team: the game's view of the next meeting, key player, strengths and weaknesses, injuries with expected return, bans in every competition |
+| | `get_expected_lineup` | The line-up the game expects a team to play next: shape, and each player's position, role and duty in and out of possession |
+| | `get_expected_tactics` | A team's expected tactical style with its team instructions in and out of possession, and its manager's coaching style, preferred shapes, mentality, personality and tendencies |
+| | `get_formation_analysis` | The Data Hub shapes a team used and faced, in and out of possession, with minutes, starts and chances |
+| | `get_goal_analysis` | How a team scores and concedes: by minute, shot location, shot type and scorer position, assists by location and type, and the set-piece notes |
+| | `get_data_hub` | The Data Hub team analysis: General Performance, Team Attacking and Team Defending stats against the league average, and the analyst's key findings |
 | Scouting | `get_scouting` | Your recruitment set-up: scouts, focuses, budget |
 | | `get_scouted_players` | Players from a scouting list (recommendations, shortlist, a focus, the player search) |
 | | `run_player_search` | Runs the game's player search with filters (age, positions, grade, quick filters, interest) |
@@ -79,6 +86,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `set_training` | Changes players' additional focus and intensity (or rests them), and sessions of the schedule |
 | Database | `search_database` | The game's search box: any player, staff member, club, competition or nation in the world |
 | Inbox | `get_inbox` | Your messages, newest first, with forwarded press articles on request |
+| Game | `get_status` | Whether the game and plugin are running, a save is open, your club, the in-game date, and whether the game is processing |
 
 Names and labels come in the game's display language. Settings and roles also come as the game's English keys
 (`CentreForward`, `MuchHigherTempo`), which is what `set_tactic` takes.

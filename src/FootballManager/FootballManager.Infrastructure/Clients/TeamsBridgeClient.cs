@@ -108,6 +108,187 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             : null;
     }
 
+    public async Task<FormationAnalysis> GetFormationAnalysisAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var record = await bridge.GetRecordAsync<BridgeFormationAnalysisDto>(
+            From(root).Base(path).Props([PreparationConstants.ExpectedFormations]), cancellationToken);
+
+        return new FormationAnalysis
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Used = FormationAnalysisMapping.Phases(record.Values.Formations?.FormationsUsed),
+            Faced = FormationAnalysisMapping.Phases(record.Values.Formations?.FormationsFaced)
+        };
+    }
+
+    // The report gives the same players in the same positions for both phases; only the roles differ.
+    public async Task<ExpectedLineup> GetExpectedLineupAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var keys = vocabulary.KeysAsync(cancellationToken);
+        var withBallRead = ExpectedTacticAsync(root, path, inPossession: true, cancellationToken);
+        var withoutBallRead = ExpectedTacticAsync(root, path, inPossession: false, cancellationToken);
+        await Task.WhenAll(keys, withBallRead, withoutBallRead);
+
+        var withBall = await withBallRead;
+        var withoutBall = await withoutBallRead;
+
+        var slots = withBall.Values.Tactic?.Players ?? [];
+        var outOfPossession = (withoutBall.Values.Tactic?.Players ?? [])
+            .Where(slot => slot.Player?.Index is not null)
+            .GroupBy(slot => slot.Player!.Index!.Value)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        var players = await Task.WhenAll(slots.Select((_, i) => bridge.GetRecordAsync<BridgeExpectedPlayerDto>(
+            From(root).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.ExpectedPlayers}", i)}.{PreparationConstants.ExpectedPlayer}")
+                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .Context(TacticConstants.InPossession, true)
+                .Props([GameConstants.UniqueId, GameConstants.Name]),
+            cancellationToken)));
+
+        var tacticKeys = await keys;
+
+        return new ExpectedLineup
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Formation = withBall.Values.Tactic?.FormationType,
+            Summary = withBall.Values.Tactic?.TacticSummaryString,
+            Players = slots.Select((slot, i) =>
+            {
+                var (role, duty) = Decode(slot.Role, tacticKeys, inPossession: true);
+                var other = slot.Player?.Index is { } index ? outOfPossession.GetValueOrDefault(index) : null;
+                var (otherRole, otherDuty) = Decode(other?.Role, tacticKeys, inPossession: false);
+
+                return new ExpectedPlayer
+                {
+                    PlayerId = players[i].Values.Id,
+                    Name = players[i].Values.Name,
+                    Position = slot.Position is { } mask ? PositionMasks.ToPosition(mask)?.Code : null,
+                    Role = role,
+                    Duty = duty,
+                    OutOfPossessionRole = otherRole,
+                    OutOfPossessionDuty = otherDuty
+                };
+            }).ToList()
+        };
+    }
+
+    public async Task<GoalAnalysis> GetGoalAnalysisAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var goalsRead = bridge.GetRecordAsync<BridgeGoalAnalysisDto>(
+            From(root).Base(path).Props([
+                PreparationConstants.GoalsScored, PreparationConstants.GoalsConceded, PreparationConstants.AssistsScored,
+                PreparationConstants.AssistsConceded, PreparationConstants.ScorerPositions, PreparationConstants.ConcederPositions
+            ]),
+            cancellationToken);
+        var setPiecesRead = bridge.GetRecordAsync<BridgeSetPieceAnalysisDto>(
+            From(root).Base(path).WithHumanAndTeam().Context(PreparationConstants.SetPieceAboutUs, false)
+                .Props([PreparationConstants.SetPieceAnalysis]),
+            cancellationToken);
+        await Task.WhenAll(goalsRead, setPiecesRead);
+
+        var goals = (await goalsRead).Values;
+        var placeholders = GoalAnalysisMapping.Placeholders(
+            goals.GoalsScored?.SummaryStrings, goals.AssistsScored?.SummaryStrings,
+            goals.GoalsConceded?.SummaryStrings, goals.AssistsConceded?.SummaryStrings);
+
+        return new GoalAnalysis
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Scoring = GoalAnalysisMapping.Pattern(goals.GoalsScored, goals.AssistsScored, goals.ScorerPositions, placeholders),
+            Conceding = GoalAnalysisMapping.Pattern(goals.GoalsConceded, goals.AssistsConceded, goals.ConcederPositions, placeholders),
+            SetPieces = GoalAnalysisMapping.SetPieces((await setPiecesRead).Values.Graphs)
+        };
+    }
+
+    // The report and the injury list together, then each banned player's name through the ban.
+    public async Task<OppositionReport> GetOppositionReportAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var reportRead = bridge.GetRecordAsync<BridgeOppositionReportDto>(
+            From(root).Base(path).Props(PreparationConstants.ReportPaths), cancellationToken);
+        var injuredRead = bridge.GetListAsync<BridgeInjuredPlayerDto>(
+            From(root).List($"{path}.{PreparationConstants.InjuryList}").Props(PreparationConstants.InjuredPaths),
+            cancellationToken,
+            gapsExpected: true);
+        await Task.WhenAll(reportRead, injuredRead);
+
+        var report = (await reportRead).Values;
+        var bans = report.Bans ?? [];
+        var banned = await Task.WhenAll(bans.Select((_, i) => bridge.GetRecordAsync<BridgeReportPlayerDto>(
+            From(root).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.Bans}", i)}.{PreparationConstants.BannedPlayer}")
+                .Props([GameConstants.UniqueId, GameConstants.Name]),
+            cancellationToken)));
+
+        return new OppositionReport
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Scout = report.Scout,
+            Assessment = report.Assessment,
+            KeyPlayer = report.KeyPlayerName is null ? null : new ReportPlayer { PlayerId = report.KeyPlayerId, Name = report.KeyPlayerName },
+            Strengths = OppositionReportMapping.Notes(report.Strengths),
+            Weaknesses = OppositionReportMapping.Notes(report.Weaknesses),
+            Injuries = (await injuredRead).Items.Select(item => OppositionReportMapping.Injured(item.Values)).ToList(),
+            ReturnsNote = report.ReturnsNote,
+            Suspensions = bans.Select((ban, i) => OppositionReportMapping.Ban(ban, banned[i].Values)).ToList()
+        };
+    }
+
+    public async Task<ExpectedTactics> GetExpectedTacticsAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var styleRead = bridge.GetRecordAsync<BridgeTacticalStyleValuesDto>(
+            From(root).Base(path)
+                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .Props([PreparationConstants.TacticalStyle]),
+            cancellationToken);
+        var managerRead = bridge.GetRecordAsync<BridgeManagerDto>(
+            From(root).Base($"{path}.{PreparationConstants.Manager}").Props(PreparationConstants.ManagerPaths), cancellationToken);
+        await Task.WhenAll(styleRead, managerRead);
+
+        var style = (await styleRead).Values.Style;
+        var ids = (style?.InPossessionInstructionList ?? []).Concat(style?.OutOfPossessionInstructionList ?? []);
+        var names = await bridge.GetNamesAsync(ids.Where(id => id > 0).Select(id => (ulong)id), cancellationToken);
+
+        return new ExpectedTactics
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Style = style?.TacticalStyleName,
+            StyleDescription = style?.TacticalStyleString,
+            InPossessionInstructions = ExpectedTacticsMapping.Instructions(style?.InPossessionInstructionList, names),
+            OutOfPossessionInstructions = ExpectedTacticsMapping.Instructions(style?.OutOfPossessionInstructionList, names),
+            Manager = ExpectedTacticsMapping.Manager((await managerRead).Values)
+        };
+    }
+
+    public async Task<DataHubReport> GetDataHubAsync(int teamId, CancellationToken cancellationToken = default)
+    {
+        var (root, path, name) = await RequireAsync(teamId, cancellationToken);
+        var hub = (await bridge.GetRecordAsync<BridgeDataHubValuesDto>(
+            From(root).Base(path)
+                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .Props([PreparationConstants.KeyFindings]),
+            cancellationToken)).Values.KeyFindings;
+
+        BridgeObservationDto?[] visuals =
+            [hub?.GeneralPerformanceVisual, hub?.OffensivePerformanceVisual, hub?.DefensivePerformanceVisual];
+        return new DataHubReport
+        {
+            TeamId = teamId,
+            TeamName = name,
+            Summary = hub?.PerformanceSummary,
+            Areas = visuals.Select(DataHubMapping.Area).OfType<PerformanceArea>().ToList(),
+            KeyFindings = DataHubMapping.Findings(hub?.SubjectRecordList)
+        };
+    }
+
     public async Task<TeamSeason> GetSeasonAsync(int teamId, CancellationToken cancellationToken = default)
     {
         if (!_teams.ContainsKey(teamId))
@@ -194,6 +375,34 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         return (team.OnGame ? BridgeQuery.FromGame() : BridgeQuery.FromHuman())
             .FixtureWindow()
             .Ref(TeamConstants.TeamContext, team.Path);
+    }
+
+    private async Task<(string Root, string Path, string Name)> RequireAsync(int teamId, CancellationToken cancellationToken)
+    {
+        return await LocateAsync(teamId, cancellationToken)
+            ?? throw new ArgumentException($"Team {teamId} isn't in the user's league or competitions.", nameof(teamId));
+    }
+
+    private static BridgeQuery From(string root)
+    {
+        return root == GameConstants.GameRoot ? BridgeQuery.FromGame() : BridgeQuery.FromHuman();
+    }
+
+    // The expected line-up with the roles of one phase, as the user's team's report asks for it.
+    private Task<BridgeRecordDto<BridgeExpectedTacticValuesDto>> ExpectedTacticAsync(
+        string root, string path, bool inPossession, CancellationToken cancellationToken)
+    {
+        return bridge.GetRecordAsync<BridgeExpectedTacticValuesDto>(
+            From(root).Base(path)
+                .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
+                .Context(TacticConstants.InPossession, inPossession)
+                .Props([PreparationConstants.ExpectedTactic]),
+            cancellationToken);
+    }
+
+    private static (string? Role, string? Duty) Decode(ulong? mask, TacticKeys keys, bool inPossession)
+    {
+        return mask is { } value ? ExpectedRoles.Decode(value, keys.Roles(inPossession), keys.Duties(inPossession)) : (null, null);
     }
 
     private Task<BridgeListDto<BridgeTeamDto>> TeamListAsync(string path, CancellationToken cancellationToken)

@@ -13,6 +13,23 @@ public interface ITeamsService
 {
     /// <summary>A scouting report on a team, named in the game's language (e.g. "Barcelone") or by its FM id.</summary>
     Task<Result<TeamReport>> GetTeamAsync(string team, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's formation analysis: shapes used and faced, in and out of possession.</summary>
+    Task<Result<FormationAnalysis>> GetFormationAnalysisAsync(string team, CancellationToken cancellationToken = default);
+
+    /// <summary>The line-up the game expects the team to play next, with roles in and out of possession.</summary>
+    Task<Result<ExpectedLineup>> GetExpectedLineupAsync(string team, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's goal analysis: how it scores and concedes, and its set-piece notes.</summary>
+    Task<Result<GoalAnalysis>> GetGoalAnalysisAsync(string team, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's opposition report overview and team news.</summary>
+    Task<Result<OppositionReport>> GetOppositionReportAsync(string team, CancellationToken cancellationToken = default);
+
+    /// <summary>A team's expected style and team instructions, and its manager's profile.</summary>
+    Task<Result<ExpectedTactics>> GetExpectedTacticsAsync(string team, CancellationToken cancellationToken = default);
+
+    Task<Result<DataHubReport>> GetDataHubAsync(string team, CancellationToken cancellationToken = default);
 }
 
 // Builds a scouting report from a team's competitive matches: its record, its numbers per match against what its
@@ -23,6 +40,42 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
     private const int SuggestionsShown = 12;
 
     public async Task<Result<TeamReport>> GetTeamAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return await ReadAsync(team, async id => Report(await gameClient.GetSeasonAsync(id, cancellationToken)), cancellationToken);
+    }
+
+    public Task<Result<FormationAnalysis>> GetFormationAnalysisAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return ReadAsync(team, id => gameClient.GetFormationAnalysisAsync(id, cancellationToken), cancellationToken);
+    }
+
+    public Task<Result<ExpectedLineup>> GetExpectedLineupAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return ReadAsync(team, id => gameClient.GetExpectedLineupAsync(id, cancellationToken), cancellationToken);
+    }
+
+    public Task<Result<GoalAnalysis>> GetGoalAnalysisAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return ReadAsync(team, id => gameClient.GetGoalAnalysisAsync(id, cancellationToken), cancellationToken);
+    }
+
+    public Task<Result<OppositionReport>> GetOppositionReportAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return ReadAsync(team, id => gameClient.GetOppositionReportAsync(id, cancellationToken), cancellationToken);
+    }
+
+    public Task<Result<ExpectedTactics>> GetExpectedTacticsAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return ReadAsync(team, id => gameClient.GetExpectedTacticsAsync(id, cancellationToken), cancellationToken);
+    }
+
+    public Task<Result<DataHubReport>> GetDataHubAsync(string team, CancellationToken cancellationToken = default)
+    {
+        return ReadAsync(team, id => gameClient.GetDataHubAsync(id, cancellationToken), cancellationToken);
+    }
+
+    // Finds the team, then reads from it by its id.
+    private async Task<Result<T>> ReadAsync<T>(string team, Func<int, Task<T>> read, CancellationToken cancellationToken)
     {
         try
         {
@@ -36,14 +89,14 @@ public class TeamsService(ITeamsGameClient gameClient) : ITeamsService
 
             if (found.IsFailed)
             {
-                return found.ToResult<TeamReport>();
+                return found.ToResult<T>();
             }
 
-            return Result.Ok(Report(await gameClient.GetSeasonAsync(found.Value.Id, cancellationToken)));
+            return Result.Ok(await read(found.Value.Id));
         }
         catch (GameUnavailableException exception)
         {
-            return Result.Fail<TeamReport>(new GameUnavailableError(exception.Message));
+            return Result.Fail<T>(new GameUnavailableError(exception.Message));
         }
     }
 
