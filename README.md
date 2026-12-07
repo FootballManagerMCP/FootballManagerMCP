@@ -82,6 +82,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `get_expiring_contracts_by_league` | Every player of a league whose contract ends within some months (6 by default), read squad by squad, team by team, with his contract |
 | Trials | `offer_trials` | Offers trials of 1 to 4 weeks to up to 50 players at once (free agents found with the player search, say) |
 | | `end_trials` | Ends trials, or withdraws offers not yet answered, for up to 50 players at once |
+| Finances | `get_finances` | Your club's balance, transfer and wage budgets, wages per squad status with the most the game advises paying, this season's income and spending line by line, debts, loans and transfer instalments, the clauses of past transfers (sell-ons, appearance fees), and the game's projections for the next three seasons |
 | Training | `get_training` | This week's and next week's sessions, and each player's training position, role, additional focus, intensity and rating |
 | | `set_training` | Changes players' additional focus and intensity (or rests them), and sessions of the schedule |
 | Database | `search_database` | The game's search box: any player, staff member, club, competition or nation in the world |
