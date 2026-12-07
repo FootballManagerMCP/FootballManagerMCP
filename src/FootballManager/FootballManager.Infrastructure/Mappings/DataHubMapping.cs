@@ -19,7 +19,7 @@ internal static class DataHubMapping
         return new PerformanceArea
         {
             Area = visual.GraphType,
-            Summary = visual.PerformanceSummaryExtended,
+            Summary = OneLine(visual.PerformanceSummaryExtended),
             TimeFrame = visual.TimeFrame,
             Stats = Stats(visual.DataPointList)
         };
@@ -34,7 +34,7 @@ internal static class DataHubMapping
             .Select(data => new KeyFinding
             {
                 Topic = data!.GraphType!,
-                Summary = data.PerformanceSummaryExtended,
+                Summary = OneLine(data.PerformanceSummaryExtended),
                 Stats = Stats(data.DataPointList)
             })
             .ToList();
@@ -58,4 +58,13 @@ internal static class DataHubMapping
     }
 
     private static double? Round(double? value) => value is null ? null : Math.Round(value.Value, Decimals);
+
+    // The game sets a finding's comparison on a paragraph of its own ("\n\n(compared with strikers in their
+    // division)"); one line reads as well, as the goal analysis gives its notes.
+    private static string? OneLine(string? text)
+    {
+        return string.IsNullOrWhiteSpace(text)
+            ? null
+            : string.Join(' ', text.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
 }

@@ -9,7 +9,8 @@ public static class FitnessTools
     [McpServerTool(Name = "get_fitness")]
     [Description("Get the user's first team as the Medical Centre sees it, read live from the game, highest injury " +
                  "risk first. For each player: condition and match sharpness (percent and the game's word), the game's " +
-                 "fatigue number (higher is more tired), recent match load (matches and minutes in the last 14 days), " +
+                 "fatigue number (higher is more tired; it runs below zero, so compare players rather than read it " +
+                 "alone), recent match load (matches and minutes in the last 14 days), " +
                  "the overall injury risk number (higher is riskier) with its main reason (e.g. match fatigue, recent " +
                  "injury) and the Medical Centre's note, and any current injury: what, how and where it happened, days " +
                  "to the expected return and the advice on minutes for the next match. Use it to plan rotation and " +

@@ -35,13 +35,36 @@ public class GoalAnalysisMappingTests
         Assert.Equal(21, pattern.ByShotLocation["SixYardBox"]);
     }
 
+    // As a French game wrote them: a placeholder in both goal analyses, a finding in each assist analysis.
     [Fact]
-    public void Placeholder_notes_are_dropped()
+    public void The_placeholder_the_game_repeats_across_analyses_is_dropped_in_any_language()
     {
-        var pattern = GoalAnalysisMapping.Pattern(
-            new BridgeGoalDataDto { SummaryStrings = ["No data to show"] },
-            new BridgeAssistDataDto { SummaryStrings = ["24 of a total of 57 assists came from crosses."] });
+        const string placeholder = "Aucune donnée disponible";
+        const string finding = "17 des 47 passes décisives effectuées lors des 37 derniers matchs l'ont été aux abords de la surface.";
+        string[] scored = [placeholder];
+        string[] assisted = [finding];
+        string[] conceded = [placeholder];
+        string[] assistedAgainst = ["Pas moins de 14 des 39 passes décisives concédées sont venues de passes courtes."];
 
+        var placeholders = GoalAnalysisMapping.Placeholders(scored, assisted, conceded, assistedAgainst);
+        var pattern = GoalAnalysisMapping.Pattern(
+            new BridgeGoalDataDto { SummaryStrings = [.. scored] },
+            new BridgeAssistDataDto { SummaryStrings = [.. assisted] },
+            placeholders: placeholders);
+
+        Assert.Equal([placeholder], placeholders);
+        Assert.Equal([finding], pattern.Notes);
+    }
+
+    [Fact]
+    public void A_sentence_repeated_within_one_analysis_is_no_placeholder_and_is_given_once()
+    {
+        string[] scored = ["24 of a total of 57 assists came from crosses.", "24 of a total of 57 assists came from crosses."];
+
+        var placeholders = GoalAnalysisMapping.Placeholders(scored, null, null, null);
+        var pattern = GoalAnalysisMapping.Pattern(new BridgeGoalDataDto { SummaryStrings = [.. scored] }, assists: null, placeholders: placeholders);
+
+        Assert.Empty(placeholders);
         Assert.Equal(["24 of a total of 57 assists came from crosses."], pattern.Notes);
     }
 

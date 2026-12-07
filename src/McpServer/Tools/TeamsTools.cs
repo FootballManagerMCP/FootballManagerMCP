@@ -146,7 +146,7 @@ public static class TeamsTools
                  "completion, OpPPDA, possession won) against the league average, min and max; LowerIsBetter marks " +
                  "stats where less is better. Then the analyst's key findings on its players (e.g. 'Defending - " +
                  "Defenders: Nikola Milenković is performing well above average...') with their stats. Works for " +
-                 "any team get_team can find, our own team too. Fails with a 503 when the game isn't running.")]
+                 "any team get_team can find, the user's own team too. Fails with a 503 when the game isn't running.")]
     public static async Task<string> GetDataHub(
         IHttpClientFactory httpFactory,
         [Description("The team's name as the game writes it, in its display language; case and accents don't " +

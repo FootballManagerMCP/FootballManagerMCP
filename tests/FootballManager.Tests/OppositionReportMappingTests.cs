@@ -1,3 +1,4 @@
+using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Dtos.Teams;
 using FootballManager.Infrastructure.Mappings;
 

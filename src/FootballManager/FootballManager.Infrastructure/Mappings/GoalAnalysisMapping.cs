@@ -14,14 +14,30 @@ internal static class GoalAnalysisMapping
         ("SeventySixToNinetyMinutes", "76-90"), ("NinetyPlusMinutes", "90+")
     ];
 
-    // What the game writes when it has nothing to say.
-    private static readonly string[] Placeholders = ["No data to show", "No Observations"];
-
     private const string LocationPrefix = "Location";
     private const string AssistLocationPrefix = "AssistLocation";
 
+    /// <summary>
+    /// What the game writes where it has nothing to say ("No data available", "Aucune donnée disponible"): the same
+    /// sentence in every analysis without data, in the game's display language, where a finding is specific to one
+    /// analysis. So a sentence found in more than one of a team's analyses is that placeholder, whatever the language.
+    /// </summary>
+    public static IReadOnlySet<string> Placeholders(params IEnumerable<string>?[] summaries)
+    {
+        return summaries
+            .SelectMany(summary => (summary ?? []).Select(Clean).Where(note => note.Length > 0).Distinct())
+            .GroupBy(note => note)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToHashSet();
+    }
+
+    /// <param name="placeholders">The team's placeholder sentences (<see cref="Placeholders"/>), left out of the notes.</param>
     public static GoalPattern Pattern(
-        BridgeGoalDataDto? goals, BridgeAssistDataDto? assists, Dictionary<string, double>? positions = null)
+        BridgeGoalDataDto? goals,
+        BridgeAssistDataDto? assists,
+        Dictionary<string, double>? positions = null,
+        IReadOnlySet<string>? placeholders = null)
     {
         return new GoalPattern
         {
@@ -35,7 +51,7 @@ internal static class GoalAnalysisMapping
             AssistsByLocation = (assists?.AssistLocations ?? [])
                 .ToDictionary(pair => Trim(pair.Key, AssistLocationPrefix), pair => Count(pair.Value)),
             AssistsByType = Labelled(assists?.AssistTypeDataList),
-            Notes = Notes([.. goals?.SummaryStrings ?? [], .. assists?.SummaryStrings ?? []])
+            Notes = Notes([.. goals?.SummaryStrings ?? [], .. assists?.SummaryStrings ?? []], placeholders)
         };
     }
 
@@ -59,9 +75,9 @@ internal static class GoalAnalysisMapping
             .ToDictionary(group => group.Key, group => group.Sum(row => Count(row.PropertyValue)));
     }
 
-    private static List<string> Notes(IEnumerable<string> notes)
+    private static List<string> Notes(IEnumerable<string> notes, IReadOnlySet<string>? placeholders)
     {
-        return notes.Select(Clean).Where(note => note.Length > 0 && !Placeholders.Contains(note)).ToList();
+        return notes.Select(Clean).Where(note => note.Length > 0 && placeholders?.Contains(note) != true).Distinct().ToList();
     }
 
     // The game breaks its findings into paragraphs; one line reads better.

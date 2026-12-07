@@ -192,13 +192,16 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         await Task.WhenAll(goalsRead, setPiecesRead);
 
         var goals = (await goalsRead).Values;
+        var placeholders = GoalAnalysisMapping.Placeholders(
+            goals.GoalsScored?.SummaryStrings, goals.AssistsScored?.SummaryStrings,
+            goals.GoalsConceded?.SummaryStrings, goals.AssistsConceded?.SummaryStrings);
 
         return new GoalAnalysis
         {
             TeamId = teamId,
             TeamName = name,
-            Scoring = GoalAnalysisMapping.Pattern(goals.GoalsScored, goals.AssistsScored, goals.ScorerPositions),
-            Conceding = GoalAnalysisMapping.Pattern(goals.GoalsConceded, goals.AssistsConceded, goals.ConcederPositions),
+            Scoring = GoalAnalysisMapping.Pattern(goals.GoalsScored, goals.AssistsScored, goals.ScorerPositions, placeholders),
+            Conceding = GoalAnalysisMapping.Pattern(goals.GoalsConceded, goals.AssistsConceded, goals.ConcederPositions, placeholders),
             SetPieces = GoalAnalysisMapping.SetPieces((await setPiecesRead).Values.Graphs)
         };
     }

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using FootballManager.Domain.Teams;
+using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Dtos.Teams;
 
 namespace FootballManager.Infrastructure.Mappings;

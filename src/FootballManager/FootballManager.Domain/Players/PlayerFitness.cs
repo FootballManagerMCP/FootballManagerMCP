@@ -15,7 +15,7 @@ public class PlayerFitness
 
     public string? SharpnessLabel { get; set; }
 
-    /// <summary>The game's fatigue number: the higher, the more tired.</summary>
+    /// <summary>The game's fatigue number: the higher, the more tired. It runs below zero (e.g. -500 to -167).</summary>
     public int? Fatigue { get; set; }
 
     /// <summary>Recent matches and minutes, e.g. "3 matches (237/270 minutes) in last 14 days".</summary>

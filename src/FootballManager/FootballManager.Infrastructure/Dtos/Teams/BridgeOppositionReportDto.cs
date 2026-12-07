@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos.Scouting;
 
 namespace FootballManager.Infrastructure.Dtos.Teams;
 
