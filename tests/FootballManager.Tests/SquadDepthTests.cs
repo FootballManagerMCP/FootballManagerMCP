@@ -103,6 +103,25 @@ public class SquadDepthTests
         Assert.Equal("Callum Doyle", dcl.InPossession.Candidates[0].Name);
     }
 
+    // As a French game writes an inactive slot's positions: "GB (GB)" for GK, "DCG (DCE)" for a wide centre-back on the
+    // left. They can't be placed yet, so the note names them instead of the positions looking empty.
+    [Fact]
+    public async Task An_inactive_slot_written_in_another_language_names_the_positions_it_cant_read()
+    {
+        var tactics = TwoSlotTactics();
+        tactics.Slots[1].Lineup[0].InPossession = "GB (GB)";
+        tactics.Slots[1].Lineup[1].InPossession = "DCG (DCE)";
+        _tacticsClient.GetTacticsAsync(Arg.Any<CancellationToken>()).Returns(tactics);
+        _squadClient.GetSquadAsync(
+                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, Arg.Any<CancellationToken>())
+            .Returns(SampleSquad());
+
+        var depth = (await _service.GetSquadDepthAsync(slot: 2, top: 2)).Value;
+
+        Assert.Contains("2 of 2 positions couldn't be read from the game's labels (GB (GB), DCG (DCE))", depth.Note);
+        Assert.All(depth.Positions, position => Assert.Empty(position.InPossession!.Candidates));
+    }
+
     [Theory]
     [InlineData(0, 3)]
     [InlineData(4, 3)]

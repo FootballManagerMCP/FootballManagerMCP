@@ -64,7 +64,9 @@ public static class TacticsTools
                  "returns the top N squad candidates ranked by role rating (0-20), alongside their condition, match " +
                  "sharpness, injury/availability status and whether they are currently in the starting eleven. " +
                  "For the active slot (default), includes both in-possession and out-of-possession phases; for inactive " +
-                 "slots, includes in-possession positions and roles only without switching tactics in the game. " +
+                 "slots, includes in-possession positions and roles only without switching tactics in the game, and in a " +
+                 "game not in English some positions may not be readable: the note names them, and they have no " +
+                 "candidates. " +
                  "Replaces calling get_role_fit repeatedly per position. Fails with a 503 when the game isn't running " +
                  "or no save is loaded.")]
     public static async Task<string> GetSquadDepth(

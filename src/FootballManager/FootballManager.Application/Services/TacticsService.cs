@@ -29,6 +29,11 @@ public class TacticsService(ITacticsGameClient gameClient, ISquadGameClient squa
     private const string InactiveOutOfPossessionNote =
         "Out-of-possession positions and roles are only readable for the active tactic slot without switching tactics in the game.";
 
+    private const string UnreadPositionsNote =
+        " {0} of {1} positions couldn't be read from the game's labels ({2}): the game writes them in its display " +
+        "language, and only English position codes are understood for now. They have no candidates for that reason, " +
+        "not because nobody can play there.";
+
     private static readonly string[] BlockingStatusMarkers =
     [
         "Injur", "Susp", "Ban", "OnLoanTo", "Unavail", "Absent", "Holiday"
@@ -164,6 +169,16 @@ public class TacticsService(ITacticsGameClient gameClient, ISquadGameClient squa
                 PhaseSpec.FromSlotLabel(slotPosition.InPossession),
                 null)).ToList();
 
+        // An inactive slot's labels are in the game's language ("DCG (DCD)" in French): those that aren't English codes
+        // can't be placed, and the note says so rather than leave them looking empty.
+        List<string> unreadLabels = useActiveLineup
+            ? []
+            : selectedSlot.Lineup
+                .Where(slotPosition => !string.IsNullOrWhiteSpace(slotPosition.InPossession)
+                                       && PhaseSpec.FromSlotLabel(slotPosition.InPossession)?.Position is null)
+                .Select(slotPosition => slotPosition.InPossession!.Trim())
+                .ToList();
+
         var roleFits = new Dictionary<(PitchPosition Position, bool InPossession), RoleFit>();
         var requiredPairs = slotSpecs
             .SelectMany(spec => new[]
@@ -196,7 +211,11 @@ public class TacticsService(ITacticsGameClient gameClient, ISquadGameClient squa
             InPossessionFormation = useActiveLineup ? tactics.Active.InPossessionFormation : null,
             OutOfPossessionFormation = useActiveLineup ? tactics.Active.OutOfPossessionFormation : null,
             OutOfPossessionIncluded = useActiveLineup,
-            Note = useActiveLineup ? null : InactiveOutOfPossessionNote,
+            Note = useActiveLineup
+                ? null
+                : InactiveOutOfPossessionNote + (unreadLabels.Count > 0
+                    ? string.Format(UnreadPositionsNote, unreadLabels.Count, slotSpecs.Count, string.Join(", ", unreadLabels))
+                    : string.Empty),
             Positions = slotSpecs.Select(spec => new LineupDepthSlot
             {
                 Index = spec.Index,
