@@ -6,6 +6,7 @@ using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
+using FootballManager.Domain.Staff;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
@@ -19,6 +20,7 @@ using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Messages;
 using FootballManager.Infrastructure.Dtos.Players;
 using FootballManager.Infrastructure.Dtos.Scouting;
+using FootballManager.Infrastructure.Dtos.Staff;
 using FootballManager.Infrastructure.Dtos.Tactics;
 using FootballManager.Infrastructure.Dtos.Tactics.Editing;
 using FootballManager.Infrastructure.Dtos.Tactics.Effectiveness;
@@ -74,6 +76,67 @@ public class MappingConfig
         RegisterCompetitions(config);
         RegisterSquadContracts(config);
         RegisterFinances(config);
+        RegisterStaff(config);
+    }
+
+    private static void RegisterStaff(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeStaffMemberDto, StaffMember>()
+            .Map(dest => dest.Id, src => src.Id ?? 0)
+            .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            .Map(dest => dest.Nationality, src => Text(src.Nationality))
+            .Map(dest => dest.Job, src => Text(src.Job) ?? Text(src.ContextJob == null ? null : src.ContextJob.JobString))
+            .Map(dest => dest.Team, src => Text(src.Team))
+            .Map(dest => dest.CoachingBadge, src => src.CoachingBadges == null ? null : Text(src.CoachingBadges.CoachingQualificationBadgeString))
+            .Map(dest => dest.CoachingStyle, src => Text(src.CoachingStyle))
+            .Map(dest => dest.BestCoachingCategory, src => Text(src.BestCoachingCategory))
+            .Map(dest => dest.Contract, src => src, src => HasStaffContract(src))
+            .Map(dest => dest.Attributes, src => src)
+            .Ignore(nameof(StaffMember.Department))
+            .Ignore(dest => dest.CoachingAssignments);
+
+        config.NewConfig<BridgeStaffMemberDto, StaffContract>()
+            .Map(dest => dest.WeeklyWage, src => src.Wage != null && src.Wage.PropertyValue > 0 ? src.Wage.PropertyValue : null)
+            .Map(dest => dest.Wage, src => src.Wage != null && src.Wage.PropertyValue > 0 ? Text(src.Wage.DisplayValue) : null)
+            .Map(dest => dest.StartDate, src => IsBlankDate(src.StartDate) ? null : src.StartDate)
+            .Map(dest => dest.EndDate, src => src.HasEndDate == true && !IsBlankDate(src.EndDate) ? src.EndDate : null)
+            .Map(dest => dest.Type, src => Display(src.ContractStatus) ?? Display(src.ContractType));
+
+        config.NewConfig<BridgeStaffMemberDto, StaffAttributes>()
+            .Map(dest => dest.Attacking, src => AttributeScore(src.Attacking))
+            .Map(dest => dest.Defending, src => AttributeScore(src.Defending))
+            .Map(dest => dest.Tactical, src => AttributeScore(src.Tactical))
+            .Map(dest => dest.Technical, src => AttributeScore(src.Technical))
+            .Map(dest => dest.Fitness, src => AttributeScore(src.Fitness))
+            .Map(dest => dest.Goalkeeping, src => AttributeScore(src.Goalkeeping))
+            .Map(dest => dest.SetPieces, src => AttributeScore(src.SetPieces))
+            .Map(dest => dest.WorkingWithYoungsters, src => AttributeScore(src.WorkingWithYoungsters))
+            .Map(dest => dest.Adaptability, src => AttributeScore(src.Adaptability))
+            .Map(dest => dest.Determination, src => AttributeScore(src.Determination))
+            .Map(dest => dest.Motivating, src => AttributeScore(src.Motivating))
+            .Map(dest => dest.PeopleManagement, src => AttributeScore(src.PeopleManagement))
+            .Map(dest => dest.TacticalKnowledge, src => AttributeScore(src.TacticalKnowledge))
+            .Map(dest => dest.JudgingPlayerAbility, src => AttributeScore(src.JudgingPlayerAbility))
+            .Map(dest => dest.JudgingPlayerPotential, src => AttributeScore(src.JudgingPlayerPotential))
+            .Map(dest => dest.JudgingStaffAbility, src => AttributeScore(src.JudgingStaffAbility))
+            .Map(dest => dest.Negotiating, src => AttributeScore(src.Negotiating))
+            .Map(dest => dest.AnalysingData, src => AttributeScore(src.AnalysingData))
+            .Map(dest => dest.Physiotherapy, src => AttributeScore(src.Physiotherapy))
+            .Map(dest => dest.SportsScience, src => AttributeScore(src.SportsScience));
+    }
+
+    private static bool HasStaffContract(BridgeStaffMemberDto src)
+    {
+        return (src.Wage?.PropertyValue > 0)
+               || !IsBlankDate(src.StartDate)
+               || (src.HasEndDate == true && !IsBlankDate(src.EndDate))
+               || src.ContractStatus is not null
+               || src.ContractType is not null;
+    }
+
+    private static int? AttributeScore(int? value)
+    {
+        return value is > 0 ? value : null;
     }
 
     // The club's finance screens. A screen the game doesn't let the user's manager see (its flag false) is left out;

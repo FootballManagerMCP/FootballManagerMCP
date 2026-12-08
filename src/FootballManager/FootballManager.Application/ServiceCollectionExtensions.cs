@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITrialsService, TrialsService>();
         services.AddScoped<ITrainingService, TrainingService>();
         services.AddScoped<ICompetitionsService, CompetitionsService>();
+        services.AddScoped<IStaffService, StaffService>();
         return services;
     }
 }

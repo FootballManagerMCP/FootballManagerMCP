@@ -8,6 +8,7 @@ using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Players;
 using FootballManager.Api.Responses.Scouting;
+using FootballManager.Api.Responses.Staff;
 using FootballManager.Api.Responses.Tactics;
 using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Teams;
@@ -20,6 +21,7 @@ using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
+using FootballManager.Domain.Staff;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
@@ -78,9 +80,22 @@ public class MappingConfig
         RegisterTraining(config);
         RegisterCompetitions(config);
         RegisterFinances(config);
+        RegisterStaff(config);
 
         config.NewConfig<DatabaseSearch, DatabaseSearchResponse>()
             .Map(dest => dest.Count, src => src.Results.Count);
+    }
+
+    private static void RegisterStaff(TypeAdapterConfig config)
+    {
+        config.NewConfig<ClubStaff, ClubStaffResponse>()
+            .Map(dest => dest.CoachingCategories, src => src.CoachingCategories.Count > 0 ? src.CoachingCategories : null);
+
+        config.NewConfig<CoachingCategory, CoachingCategoryResponse>()
+            .Map(dest => dest.Coaches, src => src.Coaches.Count > 0 ? src.Coaches : null);
+
+        config.NewConfig<StaffMember, StaffMemberResponse>()
+            .Map(dest => dest.CoachingAssignments, src => src.CoachingAssignments.Count > 0 ? src.CoachingAssignments : null);
     }
 
     // Flags that only repeat the usual case are left out: most sessions can't be changed, most players' intensity is
