@@ -425,6 +425,11 @@ tests) has to pass, and a maintainer reviews it.
   what you tried, on which game version.
 - Follow the code around you: Mapster for every mapping, one type per file, braces on every `if`, and comments that
   say what the game does and why.
+- **Make it work whatever language the game runs in.** Every text the game gives follows its display language: names,
+  labels, notes, placeholders, even position codes ("No data to show" is "Aucune donnée disponible" in a French game).
+  Pass that text through to the user, but never base logic on it: decide with what doesn't change with the language,
+  the game's keys, property paths, ids, numbers and structure. Say in the pull request which game texts your code reads
+  and why it still works in another language. More in [AGENTS.md](AGENTS.md).
 
 ## Licence
 
