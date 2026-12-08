@@ -59,6 +59,33 @@ public static class TacticsTools
         return await response.ReadContentOrError();
     }
 
+    [McpServerTool(Name = "get_squad_depth")]
+    [Description("Get the squad depth chart for one tactic slot in the running game: for every lineup position and role, " +
+                 "returns the top N squad candidates ranked by role rating (0-20), alongside their condition, match " +
+                 "sharpness, injury/availability status and whether they are currently in the starting eleven. " +
+                 "For the active slot (default), includes both in-possession and out-of-possession phases; for inactive " +
+                 "slots, includes in-possession positions and roles only without switching tactics in the game, and in a " +
+                 "game not in English some positions may not be readable: the note names them, and they have no " +
+                 "candidates. " +
+                 "Replaces calling get_role_fit repeatedly per position. Fails with a 503 when the game isn't running " +
+                 "or no save is loaded.")]
+    public static async Task<string> GetSquadDepth(
+        IHttpClientFactory httpFactory,
+        [Description("Tactic slot number (1 to 3). Omit to inspect the active tactic slot.")]
+        int? slot = null,
+        [Description("How many candidates to list per position and role, best first (1-40). Defaults to 3.")]
+        int top = 3)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+
+        var query = slot is { } slotNumber
+            ? $"slot={slotNumber}&top={top}"
+            : $"top={top}";
+
+        var response = await http.GetAsync($"/api/v1/tactics/squad-depth?{query}");
+        return await response.ReadContentOrError();
+    }
+
     [McpServerTool(Name = "get_tactic_options")]
     [Description("List everything a tactic can be set to in the running game, read live without changing anything: " +
                  "tactical styles, mentalities, the formations the game offers for each phase, every team instruction " +

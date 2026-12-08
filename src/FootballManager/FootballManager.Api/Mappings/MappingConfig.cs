@@ -8,9 +8,10 @@ using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Players;
 using FootballManager.Api.Responses.Scouting;
+using FootballManager.Api.Responses.Tactics;
+using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Teams;
 using FootballManager.Api.Responses.Trials;
-using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Training;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
@@ -62,6 +63,9 @@ public class MappingConfig
 
         config.NewConfig<TacticalEffectiveness, TacticalEffectivenessResponse>()
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);
+
+        config.NewConfig<DepthCandidate, DepthCandidateResponse>()
+            .Map(dest => dest.AvailabilityIssues, src => src.AvailabilityIssues.Count > 0 ? src.AvailabilityIssues : null);
 
         // A request leaves out what it doesn't change; an edit takes that as nothing to change.
         config.NewConfig<SetTacticRequest, TacticChanges>()

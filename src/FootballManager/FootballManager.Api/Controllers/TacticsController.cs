@@ -45,6 +45,22 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     }
 
     /// <summary>
+    /// Depth chart for one tactic slot: every lineup position and role with its top-rated squad candidates,
+    /// condition and availability. Active slots include both phases; inactive slots include in-possession only.
+    /// </summary>
+    /// <param name="slot">Tactic slot (1-3). Defaults to the active tactic slot.</param>
+    /// <param name="top">How many candidates to return per position and role, best first (1-40).</param>
+    [HttpGet("squad-depth")]
+    public async Task<Results<Ok<SquadDepthResponse>, BadRequest, NotFound, ProblemHttpResult>> GetSquadDepthAsync(
+        [FromQuery] int? slot = null,
+        [FromQuery] int top = TacticsService.DefaultDepthPlayers,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await tacticsService.GetSquadDepthAsync(slot, top, cancellationToken);
+        return result.ToGetResult<SquadDepth, SquadDepthResponse>(d => d.Adapt<SquadDepthResponse>());
+    }
+
+    /// <summary>
     /// Everything a tactic can be set to, by key (the game's English identifiers) with the game's labels: styles,
     /// mentalities, each phase's formations, team instructions with the active tactic's options, player instruction
     /// groups and role keys.
