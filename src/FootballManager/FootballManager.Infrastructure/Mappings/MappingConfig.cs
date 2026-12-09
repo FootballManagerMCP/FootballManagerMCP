@@ -75,6 +75,7 @@ public class MappingConfig
         RegisterTraining(config);
         RegisterCompetitions(config);
         RegisterSquadContracts(config);
+        RegisterPlayerProfile(config);
         RegisterFinances(config);
         RegisterStaff(config);
     }
@@ -279,6 +280,172 @@ public class MappingConfig
             .Map(dest => dest.SquadStatus, src => src)
             .Map(dest => dest.Loan, src => src, src => src.LoanIsValid == true)
             .Map(dest => dest.Promises, src => src.Promises ?? new List<BridgePromiseDto>());
+
+        config.NewConfig<BridgeSquadContractDto, PlayerProfile>()
+            .IgnoreNonMapped(true)
+            .Map(dest => dest.Contract, src => src)
+            .Map(dest => dest.SquadStatus, src => src)
+            .Map(dest => dest.Loan, src => src, src => src.LoanIsValid == true)
+            .Map(dest => dest.Promises, src => src.Promises ?? new List<BridgePromiseDto>());
+    }
+
+    // A single player's profile: public bio, career totals, active injury, season stats and contract summary stay
+    // visible while attributes, footedness, traits and scout report obey FM's fog of war.
+    private static void RegisterPlayerProfile(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgePlayerProfileDto, PlayerSeasonStats>();
+
+        config.NewConfig<BridgePlayerTraitDto, PlayerTrait>()
+            .Map(dest => dest.Name, src => Text(src.Text) ?? string.Empty)
+            .Map(dest => dest.Description, src => Text(src.Hint));
+
+        config.NewConfig<BridgeInjuryDto, PlayerInjury>()
+            .Map(dest => dest.Description, src => Text(src.InjuryDescription))
+            .Map(dest => dest.Cause, src => Text(src.InjuryCauseString))
+            .Map(dest => dest.ReceivedIn, src => Text(src.InjuryReceivedTypeString))
+            .Map(dest => dest.Date, src => Text(src.InjuryDate))
+            .Map(dest => dest.ReturnDays, src => src.InjuryReturnDays)
+            .Map(dest => dest.Return, src => Text(src.InjuryDurationLong))
+            .Map(dest => dest.NextMatchAdvice, src => Text(src.InjuryReturnMinutesRecommendedForNextMatch))
+            .Ignore(nameof(PlayerInjury.IsRecurring));
+
+        config.NewConfig<BridgePlayerProfileDto, PlayerContract>()
+            .Map(dest => dest.Status, src => src.ContractStatus == null ? null : Text(src.ContractStatus.DisplayValue))
+            .Map(dest => dest.Type, src => src.ContractType == null ? null : Text(src.ContractType.DisplayValue))
+            .Map(dest => dest.EndDate, src => src.ContractHasEndDate == true && !IsBlankDate(src.ContractEndDate) ? src.ContractEndDate : null)
+            .Map(dest => dest.Wage, src => src.Wage != null && src.Wage.PropertyValue > 0 ? Text(src.Wage.DisplayValue) : null)
+            .Map(dest => dest.Value, src => src.TransferValue == null ? null : Text(src.TransferValue.TransferValueRangeString))
+            .Map(dest => dest.AskingPrice, src => src.TransferValue != null && src.TransferValue.AskingPrice > 0 ? src.TransferValue.AskingPrice : null)
+            .Map(dest => dest.TransferStatus, src => src.TransferStatus == null || src.TransferStatus.TransferStatusDescription == null
+                ? null
+                : Text(src.TransferStatus.TransferStatusDescription.Text))
+            .Ignore(dest => dest.StartDate!, dest => dest.Bonuses, dest => dest.Clauses);
+
+        config.NewConfig<BridgePlayerProfileDto, PlayerLoan>()
+            .Map(dest => dest.FromClub, src => Text(src.ContractClub))
+            .Map(dest => dest.ToClub, src => Text(src.Club))
+            .Map(dest => dest.EndDate, src => IsBlankDate(src.LoanEndDate) ? null : src.LoanEndDate)
+            .Ignore(dest => dest.StartDate!, dest => dest.Wage!, dest => dest.WageContribution!,
+                dest => dest.MonthlyFee!, dest => dest.UnusedMonthlyFee!, dest => dest.Terms, dest => dest.Options);
+
+        config.NewConfig<BridgePlayerProfileDto, ScoutReport>()
+            .Map(dest => dest.Date, src => src.ReportDate)
+            .Map(dest => dest.Scout, src => Text(src.ReportScout))
+            .Map(dest => dest.Ability, src => Text(src.ReportAbility))
+            .Map(dest => dest.Potential, src => Text(src.ReportPotential))
+            .Map(dest => dest.Pros, src => src.ReportProsCons == null ? new List<string>() : Sentences(src.ReportProsCons.ProsList))
+            .Map(dest => dest.Cons, src => src.ReportProsCons == null ? new List<string>() : Sentences(src.ReportProsCons.ConsList))
+            .Map(dest => dest.TransferFee, src => src.ReportTransfer == null ? null : Short(src.ReportTransfer.ExpectedTransferValue))
+            .Map(dest => dest.WageDemands, src => src.ReportTransfer == null ? null : Short(src.ReportTransfer.ExpectedWageDemands))
+            .Map(dest => dest.TransferInterest, src => src.ReportTransfer == null ? null : Short(src.ReportTransfer.ExpectedTransferInterest))
+            .Map(dest => dest.LoanInterest, src => src.ReportTransfer == null ? null : Short(src.ReportTransfer.ExpectedLoanInterest));
+
+        config.NewConfig<BridgePlayerProfileDto, PlayerProfile>()
+            .Map(dest => dest.Id, src => src.Id ?? 0)
+            .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            .Map(dest => dest.DateOfBirth, src => IsBlankDate(src.DateOfBirth) ? null : Text(src.DateOfBirth))
+            .Map(dest => dest.HeightCm, src => src.Height > 0 ? src.Height : null)
+            .Map(dest => dest.Club, src => Text(src.Club))
+            .Map(dest => dest.ClubId, src => src.ClubId > 0 ? src.ClubId : null)
+            .Map(dest => dest.Nation, src => Text(src.Nation))
+            .Map(dest => dest.Nationalities, src => Text(src.Nationalities))
+            .Map(dest => dest.HomeGrown, src => Text(src.HomeGrown))
+            .Map(dest => dest.NaturalPosition, src => Text(src.NaturalPosition))
+            .Map(dest => dest.Footedness, src => MapFootedness(src.Footedness))
+            .Map(dest => dest.Personality, src => Text(src.Personality))
+            .Map(dest => dest.MediaDescription, src => Text(src.MediaDescription))
+            .Map(dest => dest.MediaHandling, src => Text(src.MediaHandling))
+            .Map(dest => dest.Traits, src => (src.Traits ?? new List<BridgePlayerTraitDto>())
+                .Where(trait => !string.IsNullOrWhiteSpace(trait.Text))
+                .ToList())
+            .Map(dest => dest.InternationalCaps, src => CountOrNull(src.InternationalCaps))
+            .Map(dest => dest.InternationalGoals, src => CountOrNull(src.InternationalGoals))
+            .Map(dest => dest.CareerAppearances, src => CountOrNull(src.CareerAppearances))
+            .Map(dest => dest.CareerGoals, src => CountOrNull(src.CareerGoals))
+            .Map(dest => dest.CareerLeagueAppearances, src => CountOrNull(src.CareerLeagueAppearances))
+            .Map(dest => dest.CareerLeagueGoals, src => CountOrNull(src.CareerLeagueGoals))
+            .Map(dest => dest.IsInjured, src => src.IsInjured ?? false)
+            .Map(dest => dest.AverageRating, src => src.AverageRating > 0 ? (double?)Math.Round(src.AverageRating.Value, 2) : null)
+            .Map(dest => dest.Injury, src => ProfileInjury(src))
+            .Map(dest => dest.LoanStatus, src => src.LoanStatus == null || src.LoanStatus.TransferStatusDescription == null
+                ? null
+                : Text(src.LoanStatus.TransferStatusDescription.Text))
+            .Map(dest => dest.InterestedClubsCount, src => CountOrNull(src.InterestedClubsCount))
+            .Map(dest => dest.ActiveTransferOffersCount, src => CountOrNull(src.ActiveTransferOffersCount))
+            .Map(dest => dest.TrialUntil, src => src.TrialIsValid == true ? src.TrialEndDate : null)
+            .Map(dest => dest.Statuses, src => AllStatuses(src.Statuses, src.TeamStatuses))
+            .Map(dest => dest.BestPosition, src => src.BestPosition == null ? null : PositionMasks.ToPosition(src.BestPosition.Value))
+            .Map(dest => dest.BestRole, src => ScoutedRoleKey(src.BestRole, true))
+            .Map(dest => dest.BestOutOfPossessionRole, src => ScoutedRoleKey(src.BestOutOfPossessionRole, false))
+            .Map(dest => dest.Grade, src => CountOrNull(src.Grade))
+            .Map(dest => dest.GradeLabel, src => Text(src.GradeLabel))
+            .Map(dest => dest.Recommendation, src => Text(src.Recommendation))
+            .Map(dest => dest.KnowledgeLevel, src => src.Knowledge == null ? null : src.Knowledge.ActualValue)
+            .Map(dest => dest.KnowledgeMax, src => src.Knowledge == null ? null : src.Knowledge.MaxValue)
+            .Map(dest => dest.Knowledge, src => src.Knowledge == null ? null : Text(src.Knowledge.Text))
+            .Map(dest => dest.ScoutedValue, src => Range(src.MinValue, src.MaxValue))
+            .Map(dest => dest.ScoutedWage, src => Range(Display(src.MinWage), Display(src.MaxWage)))
+            .Map(dest => dest.StrongestArea, src => Text(src.StrongestArea))
+            .Map(dest => dest.WeakestArea, src => Text(src.WeakestArea))
+            .Map(dest => dest.IsShortlisted, src => src.IsShortlisted == true)
+            .Map(dest => dest.IsBeingScouted, src => src.IsBeingScouted == true)
+            .Map(dest => dest.DaysSinceLastScouted, src => Days(src.DaysSinceLastScouted))
+            .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.AttributeBounds))
+            .Map(dest => dest.SeasonStats, src => src.Appearances == null ? null : src)
+            .Map(dest => dest.Contract, src => src, src => HasProfileContract(src))
+            .Map(dest => dest.Loan, src => src, src => src.LoanIsValid == true)
+            .Map(dest => dest.Report, src => IsBlankDate(src.ReportDate) ? null : src)
+            .Ignore(nameof(PlayerProfile.IsOwnClub))
+            .Ignore(nameof(PlayerProfile.HiddenDataMasked))
+            .Ignore(dest => dest.SquadStatus!, dest => dest.Promises);
+    }
+
+    private static bool HasProfileContract(BridgePlayerProfileDto src)
+    {
+        return src.ContractStatus is not null
+               || src.ContractType is not null
+               || (src.ContractHasEndDate == true && !IsBlankDate(src.ContractEndDate))
+               || src.Wage?.PropertyValue > 0
+               || src.TransferValue is not null
+               || src.TransferStatus?.TransferStatusDescription is not null;
+    }
+
+    private static PlayerFootedness? MapFootedness(BridgeFootednessDto? src)
+    {
+        if (src is null || src.PreferredFoot == PlayerProfileConstants.PreferredFootUnknown)
+        {
+            return null;
+        }
+
+        if (src.LeftFootedness is not > 0 && src.RightFootedness is not > 0)
+        {
+            return null;
+        }
+
+        return new PlayerFootedness
+        {
+            Preferred = src.PreferredFoot is >= 0 and <= 4 ? (PreferredFoot)src.PreferredFoot.Value : null,
+            Label = Text(src.PreferredFootString) ?? Text(src.PreferredFootShortString),
+            Left = AttributeScore(src.LeftFootedness),
+            Right = AttributeScore(src.RightFootedness)
+        };
+    }
+
+    private static PlayerInjury? ProfileInjury(BridgePlayerProfileDto src)
+    {
+        if (src.CurrentInjury?.IsActive != true)
+        {
+            return null;
+        }
+
+        var injury = src.CurrentInjury.Adapt<PlayerInjury>();
+        injury.IsRecurring = src.CurrentInjuryIsRecurring;
+        return injury;
+    }
+
+    private static int? CountOrNull(int? value)
+    {
+        return value is >= 0 ? value : null;
     }
 
     // A competition's stats screen, and the contract of a player in it as the game shows the user.

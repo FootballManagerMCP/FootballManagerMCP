@@ -72,6 +72,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `get_goal_analysis` | How a team scores and concedes: by minute, shot location, shot type and scorer position, assists by location and type, and the set-piece notes |
 | | `get_data_hub` | The Data Hub team analysis: General Performance, Team Attacking and Team Defending stats against the league average, and the analyst's key findings |
 | Scouting | `get_scouting` | Your recruitment set-up: scouts, focuses, budget |
+| | `get_player` | One player's profile (bio, footedness, traits, career totals, season numbers, contract, attributes, scout report) while respecting fog of war |
 | | `get_scouted_players` | Players from a scouting list (recommendations, shortlist, a focus, the player search) |
 | | `run_player_search` | Runs the game's player search with filters (age, positions, grade, quick filters, interest) |
 | | `create_recruitment_focus` / `remove_recruitment_focus` | Adds or removes a recruitment focus |
