@@ -11,11 +11,15 @@ public static class SquadTools
                  "For each player: FM id, name, age, positions, best role, personality, morale, condition (%, absent " +
                  "while injured), match sharpness (%), injury status, average rating this season, and the statuses the " +
                  "game shows for them (its status icons), each with the game's English key, label and details: " +
-                 "injuries and fitness tests, TransferListed, PlayerWaitingOnPromiseForHappiness (with the promise), " +
-                 "Wanted (the clubs watching them), AvailableForReserveTeam, reactions to press conferences and team " +
-                 "talks, needing a rest, language courses, and so on. Players on trial at the club are in the squad " +
-                 "too, with trialUntil, the day their trial ends (end_trials lets them go). Loaned-out players are in " +
-                 "it with OnLoanTo; an agreed move shows as FutureTransfer, with the club and the day. Optionally each " +
+                 "injuries and fitness tests, ineligibility reasons (such as UnregisteredOutsideWindow or CupTied), " +
+                 "TransferListed, PlayerWaitingOnPromiseForHappiness (with the promise), Wanted (the clubs watching " +
+                 "them), AvailableForReserveTeam, reactions to press conferences and team talks, needing a rest, " +
+                 "language courses, and so on. Also includes each competition's squad registration state (registered, " +
+                 "unregistered, or exempt e.g. U21) plus window counts/dates on registrations; active suspensions " +
+                 "(suspensions) and accumulated yellow/red cards with one-card-away warnings (discipline); and for " +
+                 "players loaned out or in, their current club, isLoanedOut / isOnLoanIn, and loan summary even when " +
+                 "includeContract is false. Players on trial at the club are in the squad too, with trialUntil, the day " +
+                 "their trial ends (end_trials lets them go); an agreed move shows as FutureTransfer, with the club and " +
                  "player's visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a range " +
                  "like '11-14' means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
                  "the game's display language. Fails with a 503 when the game isn't running or no save is loaded.")]

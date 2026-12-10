@@ -105,6 +105,7 @@ internal sealed class ScoutingBridgeClient(
 
         var keys = vocabulary.KeysAsync(cancellationToken);
         var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
+        var ineligibilityKeys = vocabulary.IneligibilityKeysAsync(cancellationToken);
         var players = bridge.GetListAsync<BridgeScoutedPlayerDto>(
             take is { } count ? query.Take(count) : query,
             cancellationToken,
@@ -113,7 +114,7 @@ internal sealed class ScoutingBridgeClient(
             ? SearchStatusAsync(cancellationToken)
             : Task.FromResult<PlayerSearchStatus?>(null);
 
-        await Task.WhenAll(keys, statusKeys, players, search);
+        await Task.WhenAll(keys, statusKeys, ineligibilityKeys, players, search);
 
         var list = await players;
 
@@ -131,6 +132,7 @@ internal sealed class ScoutingBridgeClient(
                 .BuildAdapter()
                 .AddParameters(MappingConfig.TacticKeysParameter, await keys)
                 .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
+                .AddParameters(MappingConfig.IneligibilityKeysParameter, await ineligibilityKeys)
                 .AdaptToType<List<ScoutedPlayer>>(),
             Total = list.Total ?? list.Count,
             Search = await search

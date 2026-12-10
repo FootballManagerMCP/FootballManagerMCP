@@ -68,9 +68,43 @@ public class SquadDepthTests
         var dcrOut = depth.Positions[2].OutOfPossession!;
         Assert.Equal("StoppingCentreBack", dcrOut.RoleKey);
         Assert.Equal("Flavien-Enzo Boyomo", dcrOut.Candidates[0].Name);
+        Assert.Contains("Suspended for 1 FA Cup match", dcrOut.Candidates[0].AvailabilityIssues);
         Assert.Equal("Max Cleworth", dcrOut.Candidates[1].Name);
         Assert.False(dcrOut.Candidates[1].IsAvailable);
         Assert.Contains("On loan: Blackburn", dcrOut.Candidates[1].AvailabilityIssues);
+        Assert.Contains("Unregistered: Next match", dcrOut.Candidates[1].AvailabilityIssues);
+    }
+
+    [Fact]
+    public async Task Surfaces_loaned_out_flag_and_ineligibility_when_on_loan_icon_is_absent()
+    {
+        var squad = SampleSquad();
+        squad.Players[4] = new Player
+        {
+            Id = 5,
+            Name = "Unai Vencedor",
+            Club = "Levante",
+            IsLoanedOut = true,
+            Loan = new PlayerLoan { FromClub = "Wrexham", ToClub = "Levante" },
+            Statuses = [new PlayerStatus { Key = "UnregisteredOutsideWindow", Label = "Unregistered", Detail = "Cannot be registered" }]
+        };
+
+        _tacticsClient.GetTacticsAsync(Arg.Any<CancellationToken>()).Returns(TwoSlotTactics());
+        _squadClient.GetSquadAsync(
+                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, Arg.Any<CancellationToken>())
+            .Returns(squad);
+        _tacticsClient.GetRoleFitAsync(PitchPosition.GK, true, Arg.Any<CancellationToken>()).Returns(GkRoleFit(true));
+        _tacticsClient.GetRoleFitAsync(PitchPosition.GK, false, Arg.Any<CancellationToken>()).Returns(GkRoleFit(false));
+        _tacticsClient.GetRoleFitAsync(PitchPosition.DC, true, Arg.Any<CancellationToken>()).Returns(DcRoleFit(true));
+        _tacticsClient.GetRoleFitAsync(PitchPosition.DC, false, Arg.Any<CancellationToken>()).Returns(DcRoleFit(false));
+
+        var result = await _service.GetSquadDepthAsync(slot: 1, top: 2);
+
+        Assert.True(result.IsSuccess);
+        var candidate = result.Value.Positions[2].OutOfPossession!.Candidates[1];
+        Assert.False(candidate.IsAvailable);
+        Assert.Contains("Loaned out: Levante", candidate.AvailabilityIssues);
+        Assert.Contains("Unregistered: Cannot be registered", candidate.AvailabilityIssues);
     }
 
     [Fact]
@@ -296,7 +330,7 @@ public class SquadDepthTests
         [
             new Player { Id = 1, Name = "Antonio Sivera", Condition = 98, MatchSharpness = 100 },
             new Player { Id = 2, Name = "Callum Doyle", Condition = 87, MatchSharpness = 100 },
-            new Player { Id = 3, Name = "Flavien-Enzo Boyomo", Condition = 80, MatchSharpness = 100 },
+            new Player { Id = 3, Name = "Flavien-Enzo Boyomo", Condition = 80, MatchSharpness = 100, Suspensions = [new PlayerSuspension { Scope = "FA Cup", Description = "Suspended for 1 FA Cup match" }] },
             new Player
             {
                 Id = 4,
@@ -311,7 +345,11 @@ public class SquadDepthTests
                 Name = "Max Cleworth",
                 Condition = 92,
                 MatchSharpness = 95,
-                Statuses = [new PlayerStatus { Key = "OnLoanTo", Label = "On loan", Detail = "Blackburn" }]
+                Statuses =
+                [
+                    new PlayerStatus { Key = "OnLoanTo", Label = "On loan", Detail = "Blackburn" },
+                    new PlayerStatus { Key = "UnregisteredOutsideWindow", Label = "Unregistered", Detail = "Next match" }
+                ]
             }
         ]
     };
