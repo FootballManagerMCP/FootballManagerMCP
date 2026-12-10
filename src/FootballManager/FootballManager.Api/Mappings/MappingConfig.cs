@@ -81,6 +81,7 @@ public class MappingConfig
         RegisterCompetitions(config);
         RegisterFinances(config);
         RegisterStaff(config);
+        RegisterPlayerProfile(config);
 
         config.NewConfig<DatabaseSearch, DatabaseSearchResponse>()
             .Map(dest => dest.Count, src => src.Results.Count);
@@ -96,6 +97,24 @@ public class MappingConfig
 
         config.NewConfig<StaffMember, StaffMemberResponse>()
             .Map(dest => dest.CoachingAssignments, src => src.CoachingAssignments.Count > 0 ? src.CoachingAssignments : null);
+    }
+
+    private static void RegisterPlayerProfile(TypeAdapterConfig config)
+    {
+        config.NewConfig<PlayerFootedness, PlayerFootednessResponse>()
+            .Map(dest => dest.Preferred, src => src.Preferred == null ? null : src.Preferred.Value.ToString());
+
+        config.NewConfig<PlayerProfile, PlayerProfileResponse>()
+            .Map(dest => dest.IsOwnClub, src => src.IsOwnClub ? true : (bool?)null)
+            .Map(dest => dest.IsInjured, src => src.IsInjured ? true : (bool?)null)
+            .Map(dest => dest.Traits, src => src.Traits.Count > 0 ? src.Traits : null)
+            .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
+            .Map(dest => dest.Promises, src => src.Promises.Count > 0 ? src.Promises : null)
+            .Map(dest => dest.KnowledgeLevel, src => src.KnowledgeLevel == null ? null : $"{src.KnowledgeLevel}/{src.KnowledgeMax}")
+            .Map(dest => dest.IsShortlisted, src => src.IsShortlisted ? true : (bool?)null)
+            .Map(dest => dest.IsBeingScouted, src => src.IsBeingScouted ? true : (bool?)null)
+            .Map(dest => dest.HiddenDataMasked, src => src.HiddenDataMasked ? true : (bool?)null)
+            .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes));
     }
 
     // Flags that only repeat the usual case are left out: most sessions can't be changed, most players' intensity is

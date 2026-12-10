@@ -1,3 +1,4 @@
+using System.Globalization;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Matches;
@@ -17,7 +18,8 @@ namespace FootballManager.Infrastructure.Clients;
 // competition of one of the user's fixtures, from the user's manager; or the game's search results, from the game) and
 // read like the user's own: its fixture list, each match's numbers and lineups, its squad. The team goes along as the
 // "team" context, which decides whose lineup a past match gives.
-internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabulary, DatabaseSearchBridgeClient search)
+internal sealed class TeamsBridgeClient(
+    GameBridge bridge, GameVocabulary vocabulary, DatabaseSearchBridgeClient search, CompetitionPlaces competitionPlaces)
     : ITeamsGameClient
 {
     // What the user's scouting can tell of another team's players, and their season.
@@ -341,6 +343,17 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             .Where(player => player.Source?.Index is not null)
             .GroupBy(player => player.Source!.Index!.Value)
             .ToDictionary(group => group.Key, group => group.First().Values.Adapt<Player>());
+
+        var squadRoot = team.OnGame ? GameConstants.GameRoot : GameConstants.HumanRoot;
+
+        foreach (var player in players.Values)
+        {
+            if (player.Id > 0)
+            {
+                var playerPath = $"{path}.{TeamConstants.Players}[{GameConstants.UniqueId}={player.Id.ToString(CultureInfo.InvariantCulture)}]";
+                competitionPlaces.Remember(player.Id, new PlayerPlace(squadRoot, playerPath));
+            }
+        }
 
         var names = await keys;
         var home = (await homeStats).Items;
