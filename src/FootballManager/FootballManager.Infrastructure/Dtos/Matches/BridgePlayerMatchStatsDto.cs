@@ -1,9 +1,19 @@
+using System.Text.Json.Serialization;
+using FootballManager.Infrastructure.Constants;
+
 namespace FootballManager.Infrastructure.Dtos.Matches;
 
 /// <summary>A player's numbers in a match, as the game's player match stats record holds them.</summary>
 internal sealed class BridgePlayerMatchStatsDto
 {
     public BridgeReferenceDto? Player { get; set; }
+
+    /// <summary>Only when asked for, as a live match's lines are read: the player as the match names him.</summary>
+    [JsonPropertyName(MatchConstants.PlayerStatsName)]
+    public string? PlayerName { get; set; }
+
+    [JsonPropertyName(MatchConstants.PlayerStatsId)]
+    public int? PlayerId { get; set; }
 
     /// <summary>The player's last incident in the match (MatchConstants: came on, went off, booked, injured).</summary>
     public int? IncidentType { get; set; }

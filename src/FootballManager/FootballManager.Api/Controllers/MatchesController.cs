@@ -28,6 +28,18 @@ public class MatchesController(IMatchesService matchesService) : ControllerBase
         return result.ToGetResult<SeasonMatches, SeasonMatchesResponse>(m => m.Adapt<SeasonMatchesResponse>());
     }
 
+    /// <summary>
+    /// The user's match being played, as it stands: the clock, the score, both teams' numbers, the goals and bookings, the
+    /// user's players and the staff's touchline feedback. 404 when no match is being played.
+    /// </summary>
+    [HttpGet("live")]
+    public async Task<Results<Ok<LiveMatchResponse>, BadRequest, NotFound, ProblemHttpResult>> GetLiveAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await matchesService.GetLiveMatchAsync(cancellationToken);
+        return result.ToGetResult<LiveMatch, LiveMatchResponse>(m => m.Adapt<LiveMatchResponse>());
+    }
+
     /// <summary>One match in depth: both teams' numbers, the goals, and the user's players with positions, roles and stats.</summary>
     /// <param name="date">The match date, yyyy-MM-dd.</param>
     [HttpGet("{date}")]

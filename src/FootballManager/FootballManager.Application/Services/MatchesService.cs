@@ -12,11 +12,28 @@ public interface IMatchesService
     Task<Result<SeasonMatches>> GetMatchesAsync(bool includeFriendlies = false, CancellationToken cancellationToken = default);
 
     Task<Result<MatchDetail>> GetMatchAsync(string date, CancellationToken cancellationToken = default);
+
+    /// <summary>The user's match being played, as it stands; not found when none is.</summary>
+    Task<Result<LiveMatch>> GetLiveMatchAsync(CancellationToken cancellationToken = default);
 }
 
-public class MatchesService(IMatchesGameClient gameClient) : IMatchesService
+public class MatchesService(IMatchesGameClient gameClient, ILiveMatchGameClient liveClient) : IMatchesService
 {
     public const string DateFormat = "yyyy-MM-dd";
+
+    public async Task<Result<LiveMatch>> GetLiveMatchAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await liveClient.GetLiveMatchAsync(cancellationToken) is { } match
+                ? Result.Ok(match)
+                : Result.Fail<LiveMatch>(new EntityDoesNotExistError());
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<LiveMatch>(new GameUnavailableError(exception.Message));
+        }
+    }
 
     public async Task<Result<SeasonMatches>> GetMatchesAsync(
         bool includeFriendlies = false, CancellationToken cancellationToken = default)
