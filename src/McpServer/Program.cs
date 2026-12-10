@@ -14,6 +14,9 @@ builder.Services.AddHttpClient("FootballManagerApi", c =>
     c.Timeout = TimeSpan.FromMinutes(3);
 }).AddHttpMessageHandler<ApiUnreachableHandler>();
 
+// Read once at start: the agent can't change it while the server runs.
+builder.Services.AddSingleton(WritePermission.From(builder.Configuration));
+
 builder.Services
     .AddMcpServer()
     .WithStdioServerTransport()

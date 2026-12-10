@@ -28,6 +28,9 @@ public class InboxMessage
 
     public bool HasReplied { get; set; }
 
+    /// <summary>The game waits for an answer to it before it moves on to the next day.</summary>
+    public bool MustReply { get; set; }
+
     /// <summary>A press article passed on by the club's staff.</summary>
     public bool IsForwarded { get; set; }
 

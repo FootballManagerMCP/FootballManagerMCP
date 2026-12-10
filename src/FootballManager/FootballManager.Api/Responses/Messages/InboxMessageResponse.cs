@@ -16,6 +16,10 @@ public class InboxMessageResponse
     public bool? IsPriority { get; set; }
     public bool? CanReply { get; set; }
     public bool? HasReplied { get; set; }
+
+    /// <summary>The game waits for an answer before it moves on to the next day.</summary>
+    public bool? MustReply { get; set; }
+
     public bool? IsForwarded { get; set; }
 
     /// <summary>For a forwarded article: where it was published, and its text when asked for.</summary>
