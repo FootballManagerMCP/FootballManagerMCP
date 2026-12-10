@@ -42,6 +42,9 @@ internal sealed class BridgeInboxMessageDto
     [JsonPropertyName(InboxConstants.HasReplied)]
     public bool? HasReplied { get; set; }
 
+    [JsonPropertyName(InboxConstants.MustReply)]
+    public bool? MustReply { get; set; }
+
     [JsonPropertyName(InboxConstants.IsForwarded)]
     public bool? IsForwarded { get; set; }
 

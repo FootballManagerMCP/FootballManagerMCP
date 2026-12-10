@@ -6,12 +6,13 @@ using FootballManager.Infrastructure.Mappings;
 namespace FootballManager.Infrastructure.Clients;
 
 // What the game calls the things a tactic holds as numbers, read once per request: its enums for styles, mentalities,
-// formations and roles, and the tactics screen's catalogs of team and player instructions; and its names for a player's
-// status flags.
+// formations and roles, and the tactics screen's catalogs of team and player instructions; its names for a player's
+// status flags; and its native events' ids.
 internal sealed class GameVocabulary(GameBridge bridge)
 {
     private Task<TacticKeys>? _keys;
     private Task<Dictionary<long, string>>? _statusKeys;
+    private Task<Dictionary<string, long>>? _nativeEvents;
     private Task<List<BridgeTeamInstructionDto>>? _teamInstructions;
     private Task<List<BridgePlayerInstructionGroupDto>>? _playerInstructions;
 
@@ -58,5 +59,20 @@ internal sealed class GameVocabulary(GameBridge bridge)
         }
 
         return keys;
+    }
+
+    /// <summary>The id of one of the game's native events (FM.GamePlugin.InteropEventIDs) by name, null when it has none.</summary>
+    public async Task<long?> NativeEventAsync(string name, CancellationToken cancellationToken)
+    {
+        var events = await (_nativeEvents ??= LoadNativeEventsAsync(cancellationToken));
+        return events.TryGetValue(name, out var id) ? id : null;
+    }
+
+    private async Task<Dictionary<string, long>> LoadNativeEventsAsync(CancellationToken cancellationToken)
+    {
+        var enums = await bridge.GetJsonAsync<Dictionary<string, Dictionary<string, long>>>(
+            $"/enums?types={Uri.EscapeDataString(InboxConstants.NativeEvents)}", cancellationToken);
+
+        return enums.GetValueOrDefault(InboxConstants.NativeEvents) ?? [];
     }
 }

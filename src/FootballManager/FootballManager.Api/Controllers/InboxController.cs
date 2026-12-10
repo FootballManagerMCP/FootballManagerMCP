@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using FootballManager.Api.Extensions;
+using FootballManager.Api.Requests.Messages;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Messages;
@@ -29,5 +30,27 @@ public class InboxController(IInboxService inboxService) : ControllerBase
     {
         var result = await inboxService.GetInboxAsync(unreadOnly, limit, skip, includeArticles, cancellationToken);
         return result.ToGetResult<Inbox, InboxResponse>(inbox => inbox.Adapt<InboxResponse>());
+    }
+
+    /// <summary>A message with the answers the game offers in it; 404 when the inbox has no message with that id.</summary>
+    [HttpGet("{messageId:int}/answers")]
+    public async Task<Results<Ok<MessageAnswersResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAnswersAsync(
+        int messageId,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await inboxService.GetAnswersAsync(messageId, cancellationToken);
+        return result.ToGetResult<MessageAnswers, MessageAnswersResponse>(answers => answers.Adapt<MessageAnswersResponse>());
+    }
+
+    /// <summary>Picks one of a message's answers by its number: checks it, and sends it to the game only with apply=true.</summary>
+    [HttpPost("{messageId:int}/answer")]
+    public async Task<Results<Ok<AnsweredMessageResponse>, BadRequest, NotFound, ProblemHttpResult>> AnswerAsync(
+        int messageId,
+        [FromBody] AnswerMessageRequest request,
+        [FromQuery] bool apply = false,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await inboxService.AnswerAsync(messageId, request.Answer, apply, cancellationToken);
+        return result.ToGetResult<AnsweredMessage, AnsweredMessageResponse>(answered => answered.Adapt<AnsweredMessageResponse>());
     }
 }

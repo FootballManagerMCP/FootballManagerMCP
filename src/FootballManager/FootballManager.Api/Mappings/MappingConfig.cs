@@ -180,7 +180,19 @@ public class MappingConfig
             .Map(dest => dest.IsPriority, src => src.IsPriority ? true : (bool?)null)
             .Map(dest => dest.CanReply, src => src.CanReply ? true : (bool?)null)
             .Map(dest => dest.HasReplied, src => src.HasReplied ? true : (bool?)null)
+            .Map(dest => dest.MustReply, src => src.MustReply ? true : (bool?)null)
             .Map(dest => dest.IsForwarded, src => src.IsForwarded ? true : (bool?)null);
+
+        config.NewConfig<MessageAnswers, MessageAnswersResponse>()
+            .Map(dest => dest.MustReply, src => src.MustReply ? true : (bool?)null)
+            .Map(dest => dest.HasReplied, src => src.HasReplied ? true : (bool?)null);
+
+        config.NewConfig<MessageAnswer, MessageAnswerResponse>()
+            .Map(dest => dest.IsDisabled, src => src.IsDisabled ? true : (bool?)null)
+            .Map(dest => dest.IsRecommended, src => src.IsRecommended ? true : (bool?)null);
+
+        config.NewConfig<AnsweredMessage, AnsweredMessageResponse>()
+            .Map(dest => dest.HasReplied, src => src.Applied ? src.HasReplied : (bool?)null);
     }
 
     // Flags and empty lists that only repeat the usual case are left out, keeping long player lists short.

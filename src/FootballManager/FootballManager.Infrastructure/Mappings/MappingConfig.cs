@@ -43,6 +43,9 @@ public class MappingConfig
     /// <summary>The Mapster parameter saying whether the user's team was at home, for which side a match incident was.</summary>
     public const string IsHomeParameter = "isHome";
 
+    /// <summary>The Mapster parameter giving the id of the native event that replies to a message (a long, 0 when unknown).</summary>
+    public const string ReplyEventParameter = "replyEvent";
+
     private const string UnknownAmount = "-";
 
     // What the game sends for a player it has never scouted: 30000 days since (about 82 years), a report dated 1900.
@@ -426,9 +429,66 @@ public class MappingConfig
             .Map(dest => dest.IsPriority, src => src.IsPriority == true)
             .Map(dest => dest.CanReply, src => src.CanReply == true)
             .Map(dest => dest.HasReplied, src => src.HasReplied == true)
+            .Map(dest => dest.MustReply, src => src.MustReply == true)
             .Map(dest => dest.IsForwarded, src => src.IsForwarded == true)
             .Map(dest => dest.Source, src => src.IsForwarded == true ? Text(src.Source) : null)
             .Map(dest => dest.Article, src => src.IsForwarded == true ? Text(src.Article) : null);
+
+        // An answer's kind needs the id of the event that replies to a message, passed as ReplyEventParameter.
+        config.NewConfig<BridgeMessageAnswersDto, MessageAnswers>()
+            .Map(dest => dest.MessageId, src => src.Id ?? 0)
+            .Map(dest => dest.Title, src => src.Title ?? string.Empty)
+            .Map(dest => dest.Sender, src => Text(src.Sender))
+            .Map(dest => dest.Body, src => Text(src.Body))
+            .Map(dest => dest.MustReply, src => src.MustReply == true)
+            .Map(dest => dest.HasReplied, src => src.HasReplied == true)
+            .Map(dest => dest.Reply, src => Text(src.Reply))
+            .Map(dest => dest.Answers, src => Answers(src.Answers));
+
+        config.NewConfig<BridgeAnswerDto, MessageAnswer>()
+            .Ignore(dest => dest.Number)
+            .Map(dest => dest.Text, src => src.ActionTitle ?? string.Empty)
+            .Map(dest => dest.Description, src => Text(src.ActionDescription) ?? Text(src.ActionSubTitle))
+            .Map(dest => dest.Kind, src => AnswerKindOf(src))
+            .Map(dest => dest.Confirmation, src => Text(src.ConfirmationDialogData == null ? null : src.ConfirmationDialogData.Description))
+            .Map(dest => dest.IsDisabled, src => src.IsDisabled == true)
+            .Map(dest => dest.IsRecommended, src => src.Recommended == true);
+    }
+
+    // Numbered from 1 in the game's order, which is how one is picked to send. A header only titles the rows below it.
+    private static List<MessageAnswer> Answers(List<BridgeAnswerDto>? buttons)
+    {
+        var answers = new List<MessageAnswer>();
+
+        foreach (var (button, index) in (buttons ?? []).Select((button, index) => (button, index)))
+        {
+            if (button.IsHeader == true)
+            {
+                continue;
+            }
+
+            var answer = button.Adapt<MessageAnswer>();
+            answer.Number = index + 1;
+            answers.Add(answer);
+        }
+
+        return answers;
+    }
+
+    // A button that replies to the message raises the reply event; one that opens a screen or runs the message's own
+    // action (a contract offer) raises none of its own.
+    private static AnswerKind AnswerKindOf(BridgeAnswerDto button)
+    {
+        var replyEvent = MapContext.Current?.Parameters.TryGetValue(ReplyEventParameter, out var value) == true && value is long id
+            ? id
+            : 0;
+
+        if (replyEvent != 0 && button.Event == replyEvent)
+        {
+            return AnswerKind.Reply;
+        }
+
+        return button.IsOpenPanelAction == true || button.IsNewsActionButton == true ? AnswerKind.OpensScreen : AnswerKind.Other;
     }
 
     // What the club's scouting knows: the game sends values it doesn't know as empty text, or a -1 count.

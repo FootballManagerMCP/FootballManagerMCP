@@ -15,10 +15,14 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public async Task<BridgeRecordDto<TValues>> GetRecordAsync<TValues>(BridgeQuery query, CancellationToken cancellationToken)
-        where TValues : new()
+    /// <param name="rejectionThrows">
+    /// Set to have the plugin refusing the query, e.g. a path through a list item it doesn't find, throw
+    /// <see cref="GameRejectedException"/> with its reason.
+    /// </param>
+    public async Task<BridgeRecordDto<TValues>> GetRecordAsync<TValues>(
+        BridgeQuery query, CancellationToken cancellationToken, bool rejectionThrows = false) where TValues : new()
     {
-        var record = await GetAsync<BridgeRecordDto<TValues>>(query.ToString(), cancellationToken);
+        var record = await GetAsync<BridgeRecordDto<TValues>>(query.ToString(), cancellationToken, rejectionThrows);
         LogUnanswered([record]);
         return record;
     }
