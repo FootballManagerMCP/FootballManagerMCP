@@ -297,7 +297,7 @@ internal sealed class TacticsBridgeClient(
         var indexes = Enumerable.Range(0, SlotCount).Where(index => valid[index] == true).ToList();
 
         var effectiveness = bridge.GetListAsync<BridgeSlotEffectivenessDto>(
-            OnTactic().Each(TacticConstants.TacticIndex, 0, SlotCount - 1).Props(TacticConstants.SlotEffectivenessParts),
+            SlotEffectivenessQuery(),
             cancellationToken,
             gapsExpected: true);
 
@@ -328,14 +328,26 @@ internal sealed class TacticsBridgeClient(
 
     private Task<BridgeListDto<BridgeSlotPlayerDto>> SlotPlayersAsync(int slot, CancellationToken cancellationToken)
     {
-        return bridge.GetListAsync<BridgeSlotPlayerDto>(
-            BridgeQuery.FromHuman()
-                .List(TacticConstants.SlotPlayers)
-                .Context(TacticConstants.TacticFlag, true)
-                .Context(TacticConstants.TacticIndex, slot)
-                .WithHumanAndTeam()
-                .Props([TacticConstants.SlotPlayerId, TacticConstants.SlotPlayerName, TacticConstants.SlotPlayerEffectiveness]),
-            cancellationToken);
+        return bridge.GetListAsync<BridgeSlotPlayerDto>(SlotPlayersQuery(slot), cancellationToken);
+    }
+
+    internal static BridgeQuery SlotEffectivenessQuery()
+    {
+        return OnTactic()
+            .Context(TacticConstants.ComparisonPeriod, TacticConstants.NoComparison)
+            .Each(TacticConstants.TacticIndex, 0, SlotCount - 1)
+            .Props(TacticConstants.SlotEffectivenessParts);
+    }
+
+    internal static BridgeQuery SlotPlayersQuery(int slot)
+    {
+        return BridgeQuery.FromHuman()
+            .List(TacticConstants.SlotPlayers)
+            .Context(TacticConstants.TacticFlag, true)
+            .Context(TacticConstants.TacticIndex, slot)
+            .Context(TacticConstants.ComparisonPeriod, TacticConstants.NoComparison)
+            .WithHumanAndTeam()
+            .Props([TacticConstants.SlotPlayerId, TacticConstants.SlotPlayerName, TacticConstants.SlotPlayerEffectiveness]);
     }
 
     // The players come in lineup order; the labels are keyed by slot index, the player's own slot listed twice.

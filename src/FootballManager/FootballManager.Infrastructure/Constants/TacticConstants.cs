@@ -75,8 +75,14 @@ internal static class TacticConstants
     // On the tactic, for a role (contexts RoleMask, InPossession and Person).
     public const string KeyAttributesForRole = "KeyAttributesForRole";
 
-    // A slot's tactical effectiveness (contexts TacticIndex and human), read in parts: as a whole it nests every player's.
+    // A slot's tactical effectiveness (contexts TacticIndex, ComparisonPeriod and human), read in parts: as a whole it
+    // nests every player's.
     public const string SlotEffectiveness = "TacticalEffectivenessForTacticSlot";
+
+    // The period a report's trend arrows compare against (FM27 27.2.0 on); without it the slot reports never answer.
+    // Values are TacticalEffectivenessComparisonPeriodOptions' PropertyValue: 0 is "No Comparison".
+    public const string ComparisonPeriod = "TacticalEffectivenessComparisonPeriod";
+    public const long NoComparison = 0;
     public const string SlotOverall = SlotEffectiveness + ".OverallEffectiveness";
     public const string SlotPlayerAbility = SlotEffectiveness + ".PlayerAbility";
     public const string SlotPlayerBuyIn = SlotEffectiveness + ".PlayerBuyIn";
