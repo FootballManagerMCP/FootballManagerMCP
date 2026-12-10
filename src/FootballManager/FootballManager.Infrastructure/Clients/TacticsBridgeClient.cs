@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.Json;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Tactics;
@@ -143,22 +141,8 @@ internal sealed class TacticsBridgeClient(
         }
         catch (GameUnavailableException) when (!cancellationToken.IsCancellationRequested)
         {
-            return await PlainTeamInstructionsAsync(settings, cancellationToken);
+            return await teamInstructionReader.ReadPlainAsync(settings, cancellationToken);
         }
-    }
-
-    private async Task<Dictionary<string, string?>> PlainTeamInstructionsAsync(
-        BridgeTacticOverviewDto settings, CancellationToken cancellationToken)
-    {
-        var chosen = settings.TeamInstructions
-            .Where(instruction => instruction.Value.ValueKind == JsonValueKind.Number && instruction.Value.TryGetUInt64(out _))
-            .ToDictionary(instruction => instruction.Key, instruction => instruction.Value.GetUInt64());
-
-        var names = await bridge.GetNamesAsync(chosen.Values, cancellationToken);
-
-        return chosen.ToDictionary(
-            instruction => instruction.Key,
-            instruction => names.GetValueOrDefault(instruction.Value.ToString(CultureInfo.InvariantCulture)));
     }
 
     private static List<string> RecommendedStyles(BridgeTacticOverviewDto settings)

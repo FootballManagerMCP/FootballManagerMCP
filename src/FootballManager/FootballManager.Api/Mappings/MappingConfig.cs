@@ -426,6 +426,15 @@ public class MappingConfig
             .Map(dest => dest.Bookings, src => src.Bookings, src => src.Bookings.Count > 0)
             .Map(dest => dest.Feedback, src => src.Feedback, src => src.Feedback.Count > 0);
 
+        // The tactic a match is played with, and the changes seen while it was watched.
+        config.NewConfig<MatchTactic, MatchTacticResponse>();
+        config.NewConfig<MatchTacticPlayer, MatchTacticPlayerResponse>();
+        config.NewConfig<TacticalChange, TacticalChangeResponse>();
+        Rounded(config.NewConfig<MatchSpell, MatchSpellResponse>())
+            .Map(dest => dest.Ongoing, src => src.Ongoing ? true : (bool?)null)
+            .Map(dest => dest.Changes, src => src.Changes, src => src.Changes.Count > 0)
+            .Map(dest => dest.LateChanges, src => src.LateChanges, src => src.LateChanges.Count > 0);
+
         Rounded(config.NewConfig<StyleAverages, StyleAveragesResponse>());
     }
 

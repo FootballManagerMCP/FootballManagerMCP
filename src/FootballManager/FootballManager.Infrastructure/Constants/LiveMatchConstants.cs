@@ -1,22 +1,26 @@
 namespace FootballManager.Infrastructure.Constants;
 
 // The match being played, as the match screen holds it: the game puts a "Match" root binding up while the user's match
-// is on and takes it down at the final whistle. The next fixture says whether it's live, and gives the competition and
-// the teams.
+// is on and takes it down once the user leaves the match screen, so the record being there is what says a match is on.
+// It says when and in what it's played and who plays.
 internal static class LiveMatchConstants
 {
     public const string Root = "Match";
 
-    public const string NextFixture = "Team.NextFixture";
-
-    // True during the user's match, null otherwise (not false).
-    public const string IsLive = "IsLiveMatch";
-
-    public static readonly string[] FixtureProperties =
+    // Read on the match first: when and in what, who plays, the clock and the score.
+    public static readonly string[] MatchOnProperties =
     [
         MatchConstants.Date, MatchConstants.Competition, MatchConstants.HomeTeamId, MatchConstants.HomeTeamName,
-        MatchConstants.AwayTeamId, MatchConstants.AwayTeamName, IsLive
+        MatchConstants.AwayTeamId, MatchConstants.AwayTeamName, Clock, Period, HomeScore, AwayScore
     ];
+
+    // The tactic the match is being played with (a MatchTactic record): the game copies the active slot into it at
+    // kick-off, and changes made during the match go there, never to the slot. It's the user's tactic: asked for either
+    // side (isHomeTeam), it answers the same. It holds what the slot holds, read the same way: mentality, formations, team instructions, and the lineup by
+    // selection index (the eleven, then the substitutes). A substitute who has come on keeps his index among the
+    // substitutes with the position of the player he replaced; one who has gone off keeps his with no position (0).
+    public const string Tactic = "Tactic";
+    public const int LastSelectionIndex = 22;
 
     // The clock as the match screen shows it ("49:25"), the period as the game's own key ("SecondHalf"), and the score:
     // the fixture's own lags behind during the match.

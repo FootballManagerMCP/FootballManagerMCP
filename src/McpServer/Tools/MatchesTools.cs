@@ -39,10 +39,23 @@ public static class MatchesTools
                  "passes, clear-cut chances, passes, dribbles, crosses, tackles, interceptions, possession won and " +
                  "lost, aerial duels, distance). For the last five matches it also gives 'analysis', the game's own " +
                  "post-match findings (in its display language). The game keeps no record of tactical changes made " +
-                 "during a match: 'lineupRearranged' true says only that it moved starters to other slots (a change of " +
-                 "shape, or players swapping places); positions are those the players started in, and a substitute's " +
-                 "those of the player he replaced. So ask the user what they changed during the match before judging " +
-                 "a tactic on its numbers. Nothing says who replaced whom either: substitutions are paired by minute, " +
+                 "during a match, but the API watches the user's match while it's played: 'tacticalChanges' lists the " +
+                 "changes it saw (setting Mentality, InPossessionFormation, OutOfPossessionFormation, TeamInstruction " +
+                 "with its instruction key, or a player's position or role in either phase; from and to as keys or " +
+                 "position codes), each with the match clock and period it was seen at, within a minute or so of when " +
+                 "it was made, between 'tacticWatchedFrom' and 'tacticWatchedUntil'; an empty list means none were " +
+                 "made. Substitutions are among them: PlayerOff (from the position he left) and PlayerOn (to the " +
+                 "position he took) at the same clock; a PlayerOff alone is a red card or an injury. 'tacticAtStart' " +
+                 "is the tactic at the first look, and 'spells' splits the match at those changes to compare the " +
+                 "setups tried: each spell has its clocks and minutes, the changes that opened it, the mentality and " +
+                 "formations in force, the score in it and both teams' numbers made in it (counts, xG, possession " +
+                 "weighted by the minutes played; percentages and PPDA don't split). A spell under ten minutes joins " +
+                 "the next one, its changes opening that one, and a last one that short joins the one before as " +
+                 "'lateChanges'. Spells are small samples: weigh them by their minutes. A match without 'tacticalChanges' wasn't watched (the API wasn't running, or the match wasn't " +
+                 "played on the match screen): 'lineupRearranged' true then says only that the game moved starters to " +
+                 "other slots (a change of shape, or players swapping places), so ask the user what they changed " +
+                 "before judging a tactic on its numbers. Positions are those the players started in, and a " +
+                 "substitute's those of the player he replaced. Nothing says who replaced whom either: substitutions are paired by minute, " +
                  "and when several were made in the same minute and the slots can't tell them apart they're marked " +
                  "'uncertain' (the players are right, the pairing may not be) and give no position. A substitute who " +
                  "came on and went off again is traced when only one fits, else his minute on is left out. The game " +
@@ -74,7 +87,15 @@ public static class MatchesTools
                  "key passes, passes, tackles and the rest), the substitutes still on the bench with their condition, " +
                  "the game's one-line summary of who's on top (momentum), and the staff's latest touchline feedback " +
                  "with the change they suggest, if any (e.g. a team instruction to add): the match screen keeps only " +
-                 "the last few, so read it as the match goes. The game plays on while this is " +
+                 "the last few, so read it as the match goes. It also gives the tactic the match is being played " +
+                 "with, as it stands (mentality, formations in and out of possession, team instructions, and each " +
+                 "player on the pitch with his position and role in both phases, by keys as set_tactic takes them): " +
+                 "the game copies the active slot at kick-off and the changes made during the match go to that copy, " +
+                 "so get_tactics doesn't show them. 'tacticalChanges' lists those changes and the substitutions " +
+                 "(PlayerOff and PlayerOn), each with the match clock and period it was seen at: the API looks at the " +
+                 "match every few seconds from 'tacticWatchedFrom' on. 'spells' splits the match so far at those " +
+                 "changes, with the score and both teams' numbers in each, as get_match describes; the last one is " +
+                 "ongoing. get_match keeps both after the final whistle. The game plays on while this is " +
                  "read: the clock says when it was. It doesn't give the opponent's shape yet. This only reads: nothing " +
                  "changes in the match. Text is in the game's display " +
                  "language. Fails with a 404 when no match is being played (before kick-off or after the final " +

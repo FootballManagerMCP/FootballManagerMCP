@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Asp.Versioning;
+using FootballManager.Api.BackgroundServices;
 using FootballManager.Api.ExceptionHandler;
 using FootballManager.Api.Extensions;
 using FootballManager.Api.Mappings;
@@ -74,6 +75,9 @@ if (infrastructureSettings == null)
 }
 
 builder.Services.AddInfrastructureServices(infrastructureSettings);
+
+// Watches the user's match while it's played, keeping the changes made to its tactic.
+builder.Services.AddHostedService<MatchTacticWatchingService>();
 
 // Add exception handler
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

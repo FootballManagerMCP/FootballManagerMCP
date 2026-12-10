@@ -41,4 +41,16 @@ public class LiveMatch
 
     /// <summary>The staff's latest touchline feedback, oldest first: the match screen keeps only the last few.</summary>
     public List<MatchFeedback> Feedback { get; set; } = [];
+
+    /// <summary>The tactic the match is being played with, as it stands; null when it couldn't be read.</summary>
+    public MatchTactic? Tactic { get; set; }
+
+    /// <summary>The changes made to it, seen since <see cref="TacticWatchedFrom"/>; null when it isn't watched.</summary>
+    public List<TacticalChange>? TacticalChanges { get; set; }
+
+    /// <summary>The match clock when watching began.</summary>
+    public string? TacticWatchedFrom { get; set; }
+
+    /// <summary>The match split at the user's changes, the last spell ongoing; null when it isn't watched.</summary>
+    public List<MatchSpell>? Spells { get; set; }
 }

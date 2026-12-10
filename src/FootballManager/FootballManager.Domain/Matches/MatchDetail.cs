@@ -31,4 +31,22 @@ public class MatchDetail
 
     /// <summary>The game's post-match analysis in its display language; it keeps it for the last five matches only.</summary>
     public List<string> Analysis { get; set; } = [];
+
+    /// <summary>
+    /// The changes made to the tactic during the match, seen while it was watched being played; null for a match that
+    /// wasn't watched, empty when none were made.
+    /// </summary>
+    public List<TacticalChange>? TacticalChanges { get; set; }
+
+    /// <summary>The match clock when watching began.</summary>
+    public string? TacticWatchedFrom { get; set; }
+
+    /// <summary>The match clock at the last look.</summary>
+    public string? TacticWatchedUntil { get; set; }
+
+    /// <summary>The tactic at the first look (at kick-off when watched from it), when watched.</summary>
+    public MatchTactic? TacticAtStart { get; set; }
+
+    /// <summary>The match split at the user's changes, when watched.</summary>
+    public List<MatchSpell>? Spells { get; set; }
 }

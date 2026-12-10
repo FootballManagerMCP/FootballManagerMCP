@@ -23,5 +23,12 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - InfrastructureSettings__GameBridgeBaseUrl=http://host.docker.internal:5121
       - InfrastructureSettings__GameBridgeHostHeader=localhost:5121
+      - InfrastructureSettings__TacticLogFolder=/data/tactic-logs
       - Seq__ServerUrl=http://seq:80
+    # The tactic logs of the matches watched being played: the game keeps no record of in-match changes.
+    volumes:
+      - footballmanager-data:/data
     restart: unless-stopped
+
+volumes:
+  footballmanager-data:

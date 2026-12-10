@@ -1,6 +1,7 @@
 using FootballManager.Application.Interfaces;
 using FootballManager.Infrastructure.Clients;
 using FootballManager.Infrastructure.Mappings;
+using FootballManager.Infrastructure.Repositories;
 using FootballManager.Infrastructure.Settings;
 using Mapster;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITacticEditorGameClient, TacticEditorBridgeClient>();
         services.AddScoped<IMatchesGameClient, MatchesBridgeClient>();
         services.AddScoped<ILiveMatchGameClient, LiveMatchBridgeClient>();
+        services.AddScoped<MatchTacticReader>();
+        services.AddSingleton<ITacticLogStore, FileTacticLogStore>();
         services.AddScoped<TeamsBridgeClient>();
         services.AddScoped<ITeamsGameClient>(provider => provider.GetRequiredService<TeamsBridgeClient>());
         services.AddScoped<IStatusGameClient, StatusBridgeClient>();

@@ -17,22 +17,95 @@ public interface IMatchesService
     Task<Result<LiveMatch>> GetLiveMatchAsync(CancellationToken cancellationToken = default);
 }
 
-public class MatchesService(IMatchesGameClient gameClient, ILiveMatchGameClient liveClient) : IMatchesService
+public class MatchesService(
+    IMatchesGameClient gameClient, ILiveMatchGameClient liveClient, IMatchTacticWatcher tacticWatcher,
+    ITacticLogStore tacticLogs) : IMatchesService
 {
     public const string DateFormat = "yyyy-MM-dd";
 
     public async Task<Result<LiveMatch>> GetLiveMatchAsync(CancellationToken cancellationToken = default)
     {
+        await LookAtTacticAsync(cancellationToken);
+
+        LiveMatch? match;
+
         try
         {
-            return await liveClient.GetLiveMatchAsync(cancellationToken) is { } match
-                ? Result.Ok(match)
-                : Result.Fail<LiveMatch>(new EntityDoesNotExistError());
+            match = await liveClient.GetLiveMatchAsync(cancellationToken);
         }
         catch (GameUnavailableException exception)
         {
             return Result.Fail<LiveMatch>(new GameUnavailableError(exception.Message));
         }
+
+        if (match is null)
+        {
+            return Result.Fail<LiveMatch>(new EntityDoesNotExistError());
+        }
+
+        if (tacticWatcher.Current is { } log && Format(log.Date) == match.Date)
+        {
+            match.Tactic = log.Current;
+            match.TacticalChanges = [.. log.Changes];
+            match.TacticWatchedFrom = log.WatchedFrom;
+            match.Spells = MatchSpells.Of(log, Now(match), ongoing: true);
+        }
+
+        return Result.Ok(match);
+    }
+
+    private static MatchMark Now(LiveMatch match)
+    {
+        return new MatchMark
+        {
+            Clock = match.Clock,
+            Period = match.Period,
+            Numbers = new MatchNumbers
+            {
+                GoalsFor = match.GoalsFor,
+                GoalsAgainst = match.GoalsAgainst,
+                For = match.TeamStats,
+                Against = match.OpponentStats
+            }
+        };
+    }
+
+    // The match's own totals close the last spell when it was watched to the final whistle; a watch that stopped before
+    // leaves that spell without numbers.
+    private static MatchMark End(MatchTacticLog log, MatchDetail match)
+    {
+        return new MatchMark
+        {
+            Clock = log.WatchedUntil,
+            Period = log.LastPeriod,
+            Numbers = log.WatchedToTheEnd
+                ? new MatchNumbers
+                {
+                    GoalsFor = match.Summary.Us.Goals,
+                    GoalsAgainst = match.Summary.Them.Goals,
+                    For = match.TeamStats,
+                    Against = match.OpponentStats
+                }
+                : null
+        };
+    }
+
+    // A look of its own, so the tactic is as it stands now and a change just made is logged. The match is read even when
+    // its tactic can't be.
+    private async Task LookAtTacticAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await tacticWatcher.LookAsync(cancellationToken);
+        }
+        catch (GameUnavailableException)
+        {
+        }
+    }
+
+    private static string Format(DateOnly date)
+    {
+        return date.ToString(DateFormat, CultureInfo.InvariantCulture);
     }
 
     public async Task<Result<SeasonMatches>> GetMatchesAsync(
@@ -81,6 +154,20 @@ public class MatchesService(IMatchesGameClient gameClient, ILiveMatchGameClient 
             return Result.Fail<MatchDetail>(new GameUnavailableError(exception.Message));
         }
 
-        return match is null ? Result.Fail<MatchDetail>(new EntityDoesNotExistError()) : Result.Ok(match);
+        if (match is null)
+        {
+            return Result.Fail<MatchDetail>(new EntityDoesNotExistError());
+        }
+
+        if (await tacticLogs.FindAsync(match.Summary.TeamId, day, cancellationToken) is { } log)
+        {
+            match.TacticalChanges = log.Changes;
+            match.TacticWatchedFrom = log.WatchedFrom;
+            match.TacticWatchedUntil = log.WatchedUntil;
+            match.TacticAtStart = log.Start;
+            match.Spells = MatchSpells.Of(log, End(log, match), ongoing: false);
+        }
+
+        return Result.Ok(match);
     }
 }
