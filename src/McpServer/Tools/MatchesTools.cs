@@ -61,4 +61,28 @@ public static class MatchesTools
         var response = await http.GetAsync($"/api/v1/matches/{Uri.EscapeDataString(date)}");
         return await response.ReadContentOrError();
     }
+
+    [McpServerTool(Name = "get_live_match")]
+    [Description("Get the user's match while it's being played, read live from the game, from the user's side: date, " +
+                 "competition, venue, opponent, the period (the game's key: FirstHalf, SecondHalf, ...) and the match " +
+                 "clock as the match screen shows it ('49:25'), the score, both teams' numbers so far (xG and " +
+                 "non-penalty xG, possession, shots, chances created, crosses, passes, PPDA, tackles, headers, cards, " +
+                 "average rating), both sides' goals with minute, scorer and assister (kind 'Penalty' or 'OwnGoal'), " +
+                 "both sides' bookings, a penalty shoot-out kick by kick, the user's players who have played (their " +
+                 "lineup slot, or hasLeft once substituted, injured or sent off; minuteOn and minuteOff for " +
+                 "substitutions; condition as the match goes, 0-100; cards; live rating; goals, xG, " +
+                 "key passes, passes, tackles and the rest), the substitutes still on the bench with their condition, " +
+                 "the game's one-line summary of who's on top (momentum), and the staff's latest touchline feedback " +
+                 "with the change they suggest, if any (e.g. a team instruction to add): the match screen keeps only " +
+                 "the last few, so read it as the match goes. The game plays on while this is " +
+                 "read: the clock says when it was. It doesn't give the opponent's shape yet. This only reads: nothing " +
+                 "changes in the match. Text is in the game's display " +
+                 "language. Fails with a 404 when no match is being played (before kick-off or after the final " +
+                 "whistle; use get_match then), and with a 503 when the game isn't running.")]
+    public static async Task<string> GetLiveMatch(IHttpClientFactory httpFactory)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.GetAsync("/api/v1/matches/live");
+        return await response.ReadContentOrError();
+    }
 }

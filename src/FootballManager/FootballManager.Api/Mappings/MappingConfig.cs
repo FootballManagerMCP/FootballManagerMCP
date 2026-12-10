@@ -414,6 +414,18 @@ public class MappingConfig
             .Map(dest => dest.LineupRearranged, src => src.LineupRearranged ? true : (bool?)null)
             .Map(dest => dest.Analysis, src => src.Analysis, src => src.Analysis.Count > 0);
 
+        // The match being played: flags left out when false, lists when empty.
+        Rounded(config.NewConfig<LiveMatchPlayer, LiveMatchPlayerResponse>())
+            .Map(dest => dest.HasLeft, src => src.HasLeft ? true : (bool?)null)
+            .Map(dest => dest.YellowCard, src => src.YellowCard ? true : (bool?)null)
+            .Map(dest => dest.RedCard, src => src.RedCard ? true : (bool?)null);
+        config.NewConfig<LiveMatchSubstitute, LiveMatchSubstituteResponse>();
+        config.NewConfig<MatchBooking, MatchBookingResponse>();
+        config.NewConfig<MatchFeedback, MatchFeedbackResponse>();
+        config.NewConfig<LiveMatch, LiveMatchResponse>()
+            .Map(dest => dest.Bookings, src => src.Bookings, src => src.Bookings.Count > 0)
+            .Map(dest => dest.Feedback, src => src.Feedback, src => src.Feedback.Count > 0);
+
         Rounded(config.NewConfig<StyleAverages, StyleAveragesResponse>());
     }
 

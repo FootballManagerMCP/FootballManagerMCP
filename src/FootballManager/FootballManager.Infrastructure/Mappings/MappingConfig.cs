@@ -72,6 +72,7 @@ public class MappingConfig
 
         RegisterTactics(config);
         RegisterMatches(config);
+        RegisterLiveMatch(config);
         RegisterScouting(config);
         RegisterMessages(config);
         RegisterDatabase(config);
@@ -870,9 +871,59 @@ public class MappingConfig
 
     private static bool IsOurs(BridgeIncidentDto incident)
     {
+        return IsOurSide(incident.Side);
+    }
+
+    // A side as the game numbers it (0 home, 1 away) is the user's when it's where the user's team plays, passed as
+    // IsHomeParameter.
+    private static bool IsOurSide(int? side)
+    {
         return MapContext.Current?.Parameters.TryGetValue(IsHomeParameter, out var value) == true
                && value is bool isHome
-               && (incident.Side == 0) == isHome;
+               && (side == 0) == isHome;
+    }
+
+    // The match being played. Its incidents need IsHomeParameter, as a played match's do; LiveIncidents picks which are
+    // goals and bookings.
+    private static void RegisterLiveMatch(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeLiveIncidentDto, MatchGoal>()
+            .Map(dest => dest.Minute, src => src.Minute ?? string.Empty)
+            .Map(dest => dest.IsOurs, src => IsOurSide(src.Side))
+            .Map(dest => dest.Kind, src => LiveIncidents.KindOf(src) ?? GoalKind.Goal)
+            .Map(dest => dest.Scorer, src => Text(src.PlayerName))
+            .Map(dest => dest.Assister, src => Text(src.SecondPlayerName));
+
+        config.NewConfig<BridgeLiveIncidentDto, MatchBooking>()
+            .Map(dest => dest.Minute, src => src.Minute ?? string.Empty)
+            .Map(dest => dest.IsOurs, src => IsOurSide(src.Side))
+            .Map(dest => dest.Player, src => Text(src.PlayerName));
+
+        config.NewConfig<BridgeLiveIncidentDto, PenaltyKick>()
+            .Map(dest => dest.IsOurs, src => IsOurSide(src.Side))
+            .Map(dest => dest.Taker, src => Text(src.PlayerName))
+            .Map(dest => dest.Scored, src => src.IncidentType == LiveMatchConstants.ShootoutScoredIncident);
+
+        // A player's slot is -1 once he has left the pitch.
+        config.NewConfig<BridgePlayerMatchStatsDto, LiveMatchPlayer>()
+            .Map(dest => dest.PlayerId, src => src.PlayerId)
+            .Map(dest => dest.Name, src => Text(src.PlayerName))
+            .Map(dest => dest.Slot, src => src.PlayerTeamSelectionIndex >= 0 ? src.PlayerTeamSelectionIndex : null)
+            .Map(dest => dest.HasLeft, src => src.PlayerTeamSelectionIndex == null || src.PlayerTeamSelectionIndex < 0)
+            .Map(dest => dest.YellowCard, src => src.YellowCardedInMatch == true)
+            .Map(dest => dest.RedCard, src => src.RedCardedInMatch == true)
+            .Map(dest => dest.Rating, src => src.TotalRating > 0 ? src.TotalRating : null)
+            .Map(dest => dest.Stats, src => src)
+            .Ignore(dest => dest.Condition!, dest => dest.MinuteOn!, dest => dest.MinuteOff!);
+
+        config.NewConfig<BridgeMatchPlayerDto, LiveMatchSubstitute>()
+            .Map(dest => dest.PlayerId, src => src.Id)
+            .Map(dest => dest.Name, src => Text(src.Name));
+
+        config.NewConfig<BridgeMatchFeedbackDto, MatchFeedback>()
+            .Map(dest => dest.Minute, src => src.AnalysisFeedbackMinute)
+            .Map(dest => dest.Text, src => src.Text ?? string.Empty)
+            .Map(dest => dest.Suggestion, src => Text(src.Description));
     }
 
     private static void RegisterTactics(TypeAdapterConfig config)
