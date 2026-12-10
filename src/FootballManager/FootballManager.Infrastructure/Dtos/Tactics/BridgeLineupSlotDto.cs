@@ -20,6 +20,13 @@ internal sealed class BridgeLineupSlotDto
     [JsonPropertyName(TacticConstants.RoleValue)]
     public ulong? Role { get; set; }
 
+    /// <summary>
+    /// The role as the place's position holds it, the same mask: in a match's tactic, a substitute who has come on has his
+    /// role here while the role value is 0.
+    /// </summary>
+    [JsonPropertyName(TacticConstants.PositionRole)]
+    public ulong? PositionRole { get; set; }
+
     [JsonPropertyName(TacticConstants.LineupRoleRating)]
     public BridgeRatingDto? Rating { get; set; }
 }

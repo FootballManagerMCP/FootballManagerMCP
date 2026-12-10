@@ -12,4 +12,11 @@ public class InfrastructureSettings
     public string? GameBridgeHostHeader { get; set; }
 
     public int TimeoutSeconds { get; set; } = 60;
+
+    /// <summary>
+    /// Where the tactic logs of the matches watched being played are kept: the game keeps no record of the changes made
+    /// during a match. The Docker container sets a folder on a volume, so they outlive it.
+    /// </summary>
+    public string TacticLogFolder { get; set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MCPFM", "tactic-logs");
 }

@@ -63,8 +63,8 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `get_tactic_options` | Every style, mentality, formation and instruction a tactic can take |
 | | `set_tactic` | Builds or changes a tactic in a slot: shape, roles, lineup, instructions |
 | Matches | `get_matches` | Your season so far, match by match, with the shape you played |
-| | `get_match` | One match in depth: both teams' numbers, goals, red cards, shoot-outs, substitutions, every player's position, role and stats, and the game's post-match analysis |
-| | `get_live_match` | Your match while it's being played: clock, score, both teams' numbers, goals and bookings, your players' live ratings, condition and stats, the bench, momentum, and your staff's touchline feedback |
+| | `get_match` | One match in depth: both teams' numbers, goals, red cards, shoot-outs, substitutions, every player's position, role and stats, the game's post-match analysis, and the tactical changes you made during it when the API watched it |
+| | `get_live_match` | Your match while it's being played: clock, score, both teams' numbers, goals and bookings, your players' live ratings, condition and stats, the bench, momentum, your staff's touchline feedback, and the tactic you're playing with and the changes made to it so far |
 | Opponents | `get_team` | A scouting report on any team: record, style home and away, usual shapes and starters, squad |
 | | `get_opposition_report` | The opposition report for any team: the game's view of the next meeting, key player, strengths and weaknesses, injuries with expected return, bans in every competition |
 | | `get_expected_lineup` | The line-up the game expects a team to play next: shape, and each player's position, role and duty in and out of possession |
@@ -330,6 +330,7 @@ stop working until MCPFM is updated.
 |---|---|---|
 | `InfrastructureSettings__GameBridgeBaseUrl` | `http://localhost:5121` | Where the plugin answers. Change the port here if you changed the plugin's |
 | `InfrastructureSettings__TimeoutSeconds` | `60` | How long the API waits for one answer from the game |
+| `InfrastructureSettings__TacticLogFolder` | `%LOCALAPPDATA%\MCPFM\tactic-logs` | Where the API keeps the tactical changes it sees while it watches your matches (it looks every few seconds during a match; the game keeps no record of them). The Docker container keeps them on its `footballmanager-data` volume |
 | `Seq__ServerUrl` | `http://localhost:5341` | Where to send logs, if a Seq server runs. Without one, logs only go to the console. The compose file's Seq answers on `http://localhost:5342` (the API container already points to it) |
 
 The API listens on port 5120. The MCP server expects it there.
