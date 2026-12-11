@@ -40,6 +40,9 @@ public class MappingConfig
     /// <summary>The Mapster parameter giving the game's names for a player's status flags (GameVocabulary.StatusKeysAsync).</summary>
     public const string StatusKeysParameter = "statusKeys";
 
+    /// <summary>The Mapster parameter giving the game's names for ineligibility reasons (GameVocabulary.IneligibilityKeysAsync).</summary>
+    public const string IneligibilityKeysParameter = "ineligibilityKeys";
+
     /// <summary>The Mapster parameter saying whether the user's team was at home, for which side a match incident was.</summary>
     public const string IsHomeParameter = "isHome";
 
@@ -61,14 +64,57 @@ public class MappingConfig
             .Map(dest => dest.IsInjured, src => src.IsInjured ?? false)
             // The game sends 0 for a player without appearances.
             .Map(dest => dest.AverageRating, src => src.AverageRating > 0 ? (double?)Math.Round(src.AverageRating.Value, 2) : null)
-            // Status keys need the game's names for the flags, passed as StatusKeysParameter.
+            // Status keys need the game's names for the flags, passed as StatusKeysParameter / IneligibilityKeysParameter.
             .Map(dest => dest.Statuses, src => AllStatuses(src.Statuses, src.TeamStatuses))
             .Map(dest => dest.TrialUntil, src => src.TrialIsValid == true ? src.TrialEndDate : null)
             .Map(dest => dest.Attributes, src => AttributeBoundsMapper.ToAttributes(src.AttributeBounds))
             // Appearances always comes back when the season's numbers were asked for.
-            .Map(dest => dest.SeasonStats, src => src.Appearances == null ? null : src);
+            .Map(dest => dest.SeasonStats, src => src.Appearances == null ? null : src)
+            .Map(dest => dest.Loan, src => src, src => src.LoanIsValid == true)
+            .Map(dest => dest.Suspensions, src => (src.BansOverview ?? new List<BridgeBanOverviewDto>())
+                .Where(ban => ban.BanIsActive == true)
+                .ToList())
+            .Map(dest => dest.Discipline, src => (src.BansOverview ?? new List<BridgeBanOverviewDto>())
+                .Where(ban => ban.BanIsActive != true && (ban.BanCountCompleted > 0 || ban.BanTotalYellowCards > 0 || ban.BanTotalRedCards > 0))
+                .ToList())
+            .Ignore(nameof(Player.IsLoanedOut))
+            .Ignore(nameof(Player.IsOnLoanIn))
+            .Ignore(dest => dest.Club!, dest => dest.Registrations);
 
         config.NewConfig<BridgePlayerDto, PlayerSeasonStats>();
+
+        config.NewConfig<BridgePlayerDto, PlayerLoan>()
+            .Map(dest => dest.FromClub, src => Text(src.ContractClub))
+            .Map(dest => dest.ToClub, src => Text(src.Club))
+            .Map(dest => dest.EndDate, src => IsBlankDate(src.LoanEndDate) ? null : src.LoanEndDate)
+            .Ignore(dest => dest.StartDate!, dest => dest.Wage!, dest => dest.WageContribution!,
+                dest => dest.MonthlyFee!, dest => dest.UnusedMonthlyFee!, dest => dest.Terms, dest => dest.Options);
+
+        config.NewConfig<BridgeBanOverviewDto, PlayerSuspension>()
+            .Map(dest => dest.Scope, src => Text(src.BanScopeString))
+            .Map(dest => dest.MatchesRemaining, src => src.BanDuration > 0 ? src.BanDuration : null)
+            .Map(dest => dest.Duration, src => Text(src.BanDurationString))
+            .Map(dest => dest.Reason, src => Text(src.Reason))
+            .Map(dest => dest.Description, src => Text(src.Name));
+
+        config.NewConfig<BridgeBanOverviewDto, PlayerCardStatus>()
+            .Map(dest => dest.Scope, src => Text(src.BanScopeString))
+            .Map(dest => dest.YellowCards, src => src.BanTotalYellowCards ?? 0)
+            .Map(dest => dest.RedCards, src => src.BanTotalRedCards ?? 0)
+            .Map(dest => dest.CardsToNextBan, src => src.BanCountRemaining > 0 ? src.BanCountRemaining : null)
+            .Map(dest => dest.BanThreshold, src => src.BanCountTotal > 0 ? src.BanCountTotal : null)
+            .Map(dest => dest.Warning, src => src.BanCountRemaining == 1 ? Text(src.Name) : null);
+
+        config.NewConfig<BridgeSquadRegistrationDto, CompetitionRegistration>()
+            .Map(dest => dest.CompetitionId, src => src.CompetitionId ?? 0)
+            .Map(dest => dest.Competition, src => Text(src.CompetitionName) ?? string.Empty)
+            .Map(dest => dest.IsWindowOpen, src => src.IsWindowOpen ?? false)
+            .Map(dest => dest.WindowStatus, src => Text(src.RegistrationDaysLeft))
+            .Map(dest => dest.DeadlineDate, src => IsBlankDate(src.DeadlineDate) ? null : Text(src.DeadlineDate))
+            .Map(dest => dest.MaxSquadSize, src => src.MaxSquadSize > 0 ? src.MaxSquadSize : null)
+            .Map(dest => dest.RegisteredCount, src => src.RegisteredPlayersCount ?? 0)
+            .Map(dest => dest.UnregisteredCount, src => src.UnregisteredPlayersCount ?? 0)
+            .Map(dest => dest.MeetsRules, src => src.CurrentlyMeetsRule);
 
         RegisterTactics(config);
         RegisterMatches(config);
@@ -724,7 +770,7 @@ public class MappingConfig
             .Ignore(dest => dest.ShowsRemovedFocus);
 
         config.NewConfig<BridgePlayerStatusDto, PlayerStatus>()
-            .Map(dest => dest.Key, src => StatusKey(src.StatusFlag))
+            .Map(dest => dest.Key, src => StatusKey(src))
             .Map(dest => dest.Label, src => Text(src.StatusTitleFull))
             .Map(dest => dest.Detail, src => OneLine(src.StatusReason));
 
@@ -1175,25 +1221,38 @@ public class MappingConfig
         return days?.SortValue is { } value && value is >= 0 and < NeverScoutedDays ? (int)value : null;
     }
 
-    // Every status the game has for a player, each once: its full set, then what only the team screens' set holds. The
-    // latter carries a placeholder (flag -1, "Invalid"), which isn't a status.
+    // Every status the game has for a player, each once: its full set, then what only the team screens' set holds. When
+    // StatusFlag is -1, an IneligibilityReason > 0 carries the real reason (e.g. UnregisteredOutsideWindow); otherwise
+    // it is an empty placeholder.
     private static List<BridgePlayerStatusDto> AllStatuses(List<BridgePlayerStatusDto>? all, List<BridgePlayerStatusDto>? team)
     {
         return (all ?? [])
             .Concat(team ?? [])
-            .Where(status => status.StatusFlag is >= 0)
-            .DistinctBy(status => status.StatusFlag)
+            .Where(status => status.StatusFlag is >= 0 || status.IneligibilityReason is > 0)
+            .DistinctBy(status => (status.StatusFlag, status.IneligibilityReason))
             .ToList();
     }
 
-    // A status flag by the game's English name, given as StatusKeysParameter.
-    private static string? StatusKey(int? flag)
+    // A status flag or ineligibility reason by the game's English name, given as StatusKeysParameter / IneligibilityKeysParameter.
+    private static string? StatusKey(BridgePlayerStatusDto status)
     {
-        return flag is { } value
-               && MapContext.Current?.Parameters.TryGetValue(StatusKeysParameter, out var names) == true
-               && names is Dictionary<long, string> keys
-            ? keys.GetValueOrDefault(value)
-            : null;
+        if (status.StatusFlag is >= 0)
+        {
+            return MapContext.Current?.Parameters.TryGetValue(StatusKeysParameter, out var names) == true
+                   && names is Dictionary<long, string> keys
+                ? keys.GetValueOrDefault(status.StatusFlag.Value)
+                : null;
+        }
+
+        if (status.IneligibilityReason is > 0)
+        {
+            return MapContext.Current?.Parameters.TryGetValue(IneligibilityKeysParameter, out var reasons) == true
+                   && reasons is Dictionary<long, string> keys
+                ? keys.GetValueOrDefault(status.IneligibilityReason.Value)
+                : null;
+        }
+
+        return null;
     }
 
     // Long details come over several lines (every club watching a player): one line reads as well.

@@ -11,4 +11,7 @@ internal sealed class BridgeHumanDto
 
     [JsonPropertyName(GameConstants.TeamId)]
     public int? TeamId { get; set; }
+
+    [JsonPropertyName(GameConstants.ClubId)]
+    public int? ClubId { get; set; }
 }

@@ -50,6 +50,24 @@ internal sealed class BridgePlayerDto
     [JsonConverter(typeof(CappedListJsonConverter<BridgePlayerStatusDto>))]
     public List<BridgePlayerStatusDto>? TeamStatuses { get; set; }
 
+    [JsonPropertyName(GameConstants.ClubName)]
+    public string? Club { get; set; }
+
+    [JsonPropertyName(GameConstants.ClubId)]
+    public int? ClubId { get; set; }
+
+    [JsonPropertyName(ContractConstants.ContractClub)]
+    public string? ContractClub { get; set; }
+
+    [JsonPropertyName(ContractConstants.LoanIsValid)]
+    public bool? LoanIsValid { get; set; }
+
+    [JsonPropertyName(ContractConstants.LoanEndDate)]
+    public string? LoanEndDate { get; set; }
+
+    [JsonPropertyName(GameConstants.BansOverview)]
+    public List<BridgeBanOverviewDto>? BansOverview { get; set; }
+
     [JsonPropertyName(GameConstants.TrialIsValid)]
     public bool? TrialIsValid { get; set; }
 

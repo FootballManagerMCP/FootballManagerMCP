@@ -5,6 +5,7 @@ public class Squad
 {
     public required string TeamName { get; set; }
     public List<Player> Players { get; set; } = [];
+    public List<CompetitionRegistration> Registrations { get; set; } = [];
 
     /// <summary>True when hidden data was asked for but the game masked all of it (no In-Game Editor).</summary>
     public bool HiddenDataMasked { get; set; }

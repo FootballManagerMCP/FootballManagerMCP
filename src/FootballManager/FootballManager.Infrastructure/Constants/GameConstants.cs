@@ -12,6 +12,8 @@ internal static class GameConstants
     public const string Team = "Team";
     public const string TeamName = "Team.Name";
     public const string TeamId = "Team.UniqueId";
+    public const string ClubName = "Club.Name";
+    public const string ClubId = "Club.UniqueId";
 
     public const string UniqueId = "UniqueId";
     public const string Name = "Name";
@@ -35,7 +37,30 @@ internal static class GameConstants
     // A trial at the club: every player has a trial contract record, valid only while he's on trial.
     public const string TrialIsValid = "TrialContract.IsValid";
     public const string TrialEndDate = "TrialContract.EndDate";
+    public const string BansOverview = "BansOverview";
     public const string StatusFlagsEnum = "FM.UI.PlayerStatusFlag";
+    public const string IneligibilityReasonsEnum = "FM.UI.PlayerIneligibilityReasonFlag";
+
+    // Club squad registration per competition (on Team).
+    public const string SquadRegistrationComps = Team + ".SquadRegistrationComps";
+    public const string RegistrationCompetitionId = "Competition.UniqueId";
+    public const string RegistrationCompetitionName = "Competition.Name";
+    public const string RegistrationIsWindowOpen = "IsWindowOpen";
+    public const string RegistrationDaysLeft = "RegistrationDaysLeft";
+    public const string RegistrationDeadlineDate = "DeadlineDate";
+    public const string RegistrationMaxSquadSize = "MaxSquadSize";
+    public const string RegistrationMeetsRules = "CurrentlyMeetsRule";
+    public const string RegistrationRegisteredCount = "RegisteredPlayersCount";
+    public const string RegistrationUnregisteredCount = "UnregisteredPlayersCount";
+    public const string RegistrationRegisteredPlayers = "RegisteredPlayers";
+    public const string RegistrationUnregisteredPlayers = "UnregisteredPlayers";
+
+    public static readonly string[] RegistrationProperties =
+    [
+        RegistrationCompetitionId, RegistrationCompetitionName, RegistrationIsWindowOpen, RegistrationDaysLeft,
+        RegistrationDeadlineDate, RegistrationMaxSquadSize, RegistrationMeetsRules, RegistrationRegisteredCount,
+        RegistrationUnregisteredCount, RegistrationRegisteredPlayers, RegistrationUnregisteredPlayers
+    ];
 
     public static readonly string[] PlayerBasics =
     [

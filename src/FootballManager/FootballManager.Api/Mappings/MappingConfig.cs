@@ -35,10 +35,19 @@ public class MappingConfig
 {
     public void Register(TypeAdapterConfig config)
     {
-        config.NewConfig<Squad, SquadResponse>();
+        config.NewConfig<Squad, SquadResponse>()
+            .Map(dest => dest.Registrations, src => src.Registrations.Count > 0 ? src.Registrations : null);
+
+        config.NewConfig<PlayerRegistration, PlayerRegistrationResponse>()
+            .Map(dest => dest.Status, src => src.Status.ToString());
 
         config.NewConfig<Player, PlayerResponse>()
+            .Map(dest => dest.IsLoanedOut, src => src.IsLoanedOut ? true : (bool?)null)
+            .Map(dest => dest.IsOnLoanIn, src => src.IsOnLoanIn ? true : (bool?)null)
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
+            .Map(dest => dest.Registrations, src => src.Registrations.Count > 0 ? src.Registrations : null)
+            .Map(dest => dest.Suspensions, src => src.Suspensions.Count > 0 ? src.Suspensions : null)
+            .Map(dest => dest.Discipline, src => src.Discipline.Count > 0 ? src.Discipline : null)
             .Map(dest => dest.Attributes, src => GroupAttributes(src.Attributes))
             .Map(dest => dest.Promises, src => src.Promises.Count > 0 ? src.Promises : null);
 

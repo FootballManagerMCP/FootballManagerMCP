@@ -36,12 +36,12 @@ public class TacticsService(ITacticsGameClient gameClient, ISquadGameClient squa
 
     private static readonly string[] BlockingStatusMarkers =
     [
-        "Injur", "Susp", "Ban", "OnLoanTo", "Unavail", "Absent", "Holiday"
+        "Injur", "Susp", "Ban", "OnLoanTo", "OutOnLoan", "Unregistered", "Inelig", "CupTied", "Unavail", "Absent", "Holiday"
     ];
 
     private static readonly string[] NotableStatusMarkers =
     [
-        "Injur", "Susp", "Ban", "OnLoanTo", "Unavail", "Absent", "Holiday", "Internat", "Rest"
+        "Injur", "Susp", "Ban", "OnLoanTo", "OutOnLoan", "Unregistered", "Inelig", "CupTied", "Unavail", "Absent", "Holiday", "Internat", "Rest"
     ];
 
     public async Task<Result<TeamTactics>> GetTacticsAsync(CancellationToken cancellationToken = default)
@@ -335,6 +335,28 @@ public class TacticsService(ITacticsGameClient gameClient, ISquadGameClient squa
             if (player.TrialUntil is not null)
             {
                 issues.Add($"Trial until {player.TrialUntil}");
+            }
+
+            if (player.IsLoanedOut)
+            {
+                hasBlockingStatus = true;
+
+                if (!player.Statuses.Any(status => HasMarker(status.Key, ["OnLoanTo", "OutOnLoan"])))
+                {
+                    issues.Add(player.Loan?.ToClub is { } club ? $"Loaned out: {club}" : "Loaned out");
+                }
+            }
+
+            foreach (var suspension in player.Suspensions)
+            {
+                var note = suspension.Description ?? (string.IsNullOrWhiteSpace(suspension.Scope)
+                    ? "Suspended"
+                    : $"Suspended ({suspension.Scope})");
+
+                if (!issues.Contains(note, StringComparer.Ordinal))
+                {
+                    issues.Add(note);
+                }
             }
         }
 

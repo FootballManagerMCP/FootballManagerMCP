@@ -41,16 +41,18 @@ internal sealed class PlayerProfileBridgeClient(
 
         var keys = vocabulary.KeysAsync(cancellationToken);
         var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
+        var ineligibilityKeys = vocabulary.IneligibilityKeysAsync(cancellationToken);
         var record = bridge.GetRecordAsync<BridgePlayerProfileDto>(
             located.Place.Read().WithHumanAndTeam().Props(ProfilePaths(attributes, includeAbility, includeStats, includeReport)),
             cancellationToken);
 
-        await Task.WhenAll(keys, statusKeys, record);
+        await Task.WhenAll(keys, statusKeys, ineligibilityKeys, record);
 
         var profile = (await record).Values
             .BuildAdapter()
             .AddParameters(MappingConfig.TacticKeysParameter, await keys)
             .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
+            .AddParameters(MappingConfig.IneligibilityKeysParameter, await ineligibilityKeys)
             .AdaptToType<PlayerProfile>();
 
         profile.IsOwnClub = located.IsOwnClub;

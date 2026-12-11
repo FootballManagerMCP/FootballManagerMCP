@@ -27,8 +27,23 @@ public class Player
     /// <summary>Average match rating this season; null without appearances.</summary>
     public double? AverageRating { get; set; }
 
+    /// <summary>The club the player is currently playing for when it differs from the user's club (e.g. loaned out).</summary>
+    public string? Club { get; set; }
+
+    public bool IsLoanedOut { get; set; }
+    public bool IsOnLoanIn { get; set; }
+
     /// <summary>The statuses the game shows for them: injured, transfer listed, needs a rest, a promise due, ...</summary>
     public List<PlayerStatus> Statuses { get; set; } = [];
+
+    /// <summary>Squad registration status per competition (registered, unregistered, or exempt e.g. U21).</summary>
+    public List<PlayerRegistration> Registrations { get; set; } = [];
+
+    /// <summary>Active suspensions across competitions.</summary>
+    public List<PlayerSuspension> Suspensions { get; set; } = [];
+
+    /// <summary>Accumulated yellow/red cards and proximity to a ban per competition scope.</summary>
+    public List<PlayerCardStatus> Discipline { get; set; } = [];
 
     /// <summary>For a player on trial at the club: the day his trial ends (yyyy-MM-dd). Null for the club's own players.</summary>
     public string? TrialUntil { get; set; }

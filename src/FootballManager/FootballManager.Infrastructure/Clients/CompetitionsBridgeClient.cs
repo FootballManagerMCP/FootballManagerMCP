@@ -172,12 +172,13 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
         var path = await PathAsync(competitionId, cancellationToken);
         var keys = vocabulary.KeysAsync(cancellationToken);
         var statusKeys = vocabulary.StatusKeysAsync(cancellationToken);
+        var ineligibilityKeys = vocabulary.IneligibilityKeysAsync(cancellationToken);
         var players = rows.Select(row => bridge.GetRecordAsync<BridgeScoutedPlayerDto>(
             OnPlayer(path, row).Props(ScoutingConstants.PlayerBasics), cancellationToken)).ToList();
         var contracts = rows.Select(row => bridge.GetRecordAsync<BridgePlayerContractDto>(
             OnPlayer(path, row).Props(CompetitionConstants.ContractProperties), cancellationToken)).ToList();
 
-        await Task.WhenAll(players.Cast<Task>().Concat(contracts).Append(keys).Append(statusKeys));
+        await Task.WhenAll(players.Cast<Task>().Concat(contracts).Append(keys).Append(statusKeys).Append(ineligibilityKeys));
 
         var scouted = (await Task.WhenAll(players))
             .Select(player => player.Values)
@@ -185,6 +186,7 @@ internal sealed class CompetitionsBridgeClient(GameBridge bridge, GameVocabulary
             .BuildAdapter()
             .AddParameters(MappingConfig.TacticKeysParameter, await keys)
             .AddParameters(MappingConfig.StatusKeysParameter, await statusKeys)
+            .AddParameters(MappingConfig.IneligibilityKeysParameter, await ineligibilityKeys)
             .AdaptToType<List<ScoutedPlayer>>();
 
         var terms = await Task.WhenAll(contracts);

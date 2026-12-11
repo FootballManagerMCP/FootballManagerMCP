@@ -14,8 +14,24 @@ public class PlayerResponse
     public bool IsInjured { get; set; }
     public double? AverageRating { get; set; }
 
+    /// <summary>Current playing club when different from the user's club (e.g. loaned out).</summary>
+    public string? Club { get; set; }
+
+    /// <summary>Only sent when true.</summary>
+    public bool? IsLoanedOut { get; set; }
+    public bool? IsOnLoanIn { get; set; }
+
     /// <summary>The statuses the game shows for them; null when there are none.</summary>
     public List<PlayerStatusResponse>? Statuses { get; set; }
+
+    /// <summary>Squad registration status per competition; null when empty.</summary>
+    public List<PlayerRegistrationResponse>? Registrations { get; set; }
+
+    /// <summary>Active suspensions; null when there are none.</summary>
+    public List<PlayerSuspensionResponse>? Suspensions { get; set; }
+
+    /// <summary>Accumulated yellow/red cards and proximity to a ban per scope; null when zero cards.</summary>
+    public List<PlayerCardStatusResponse>? Discipline { get; set; }
 
     /// <summary>Only for a player on trial at the club: the day his trial ends.</summary>
     public string? TrialUntil { get; set; }
