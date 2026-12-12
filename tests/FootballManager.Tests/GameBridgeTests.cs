@@ -30,6 +30,50 @@ public class GameBridgeTests
         Assert.Equal(0, request.ContentLength);
     }
 
+    // A busy game answers some rows before it has built their values: Villa's squad came back with only names.
+    [Fact]
+    public async Task A_list_left_pending_is_read_once_more()
+    {
+        var game = new QueuedHandler([], [PendingRow, AnsweredRow]);
+
+        var list = await Bridge(game).GetListAnsweredAsync<JsonElement>(BridgeQuery.FromHuman().List("Players"), CancellationToken.None);
+
+        Assert.Equal(2, game.ListReads);
+        Assert.Equal(21, list.Items[0].Values.GetProperty("Appearances").GetInt32());
+        Assert.Empty(GameBridge.Unanswered(list));
+    }
+
+    [Fact]
+    public async Task A_list_fully_answered_is_read_once()
+    {
+        var game = new QueuedHandler([], [AnsweredRow]);
+
+        await Bridge(game).GetListAnsweredAsync<JsonElement>(BridgeQuery.FromHuman().List("Players"), CancellationToken.None);
+
+        Assert.Equal(1, game.ListReads);
+    }
+
+    [Fact]
+    public async Task Paths_still_pending_after_the_second_read_are_named()
+    {
+        var game = new QueuedHandler([], [PendingRow, PendingRow]);
+
+        var list = await Bridge(game).GetListAnsweredAsync<JsonElement>(BridgeQuery.FromHuman().List("Players"), CancellationToken.None);
+
+        Assert.Equal(2, game.ListReads);
+        Assert.Equal(["Appearances", "Goals"], GameBridge.Unanswered(list));
+    }
+
+    private const string PendingRow = """{ "count": 1, "items": [ { "values": { "Name": "Zion Suzuki" }, "pending": ["Appearances", "Goals"] } ] }""";
+    private const string AnsweredRow = """{ "count": 1, "items": [ { "values": { "Name": "Zion Suzuki", "Appearances": 21, "Goals": 0 } } ] }""";
+
+    private static GameBridge Bridge(HttpMessageHandler game)
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
+        return new GameBridge(factory, NullLogger<GameBridge>.Instance);
+    }
+
     [Fact]
     public async Task Reads_go_as_plain_GETs()
     {
