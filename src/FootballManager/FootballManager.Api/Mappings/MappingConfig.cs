@@ -396,6 +396,10 @@ public class MappingConfig
             .Map(dest => dest.ShotsOnTargetFor, src => src.Us.ShotsOnTarget)
             .Map(dest => dest.ShotsOnTargetAgainst, src => src.Them.ShotsOnTarget);
 
+        // Left out when the game answered every value.
+        config.NewConfig<TeamReport, TeamReportResponse>()
+            .Map(dest => dest.Unanswered, src => src.Unanswered.Count > 0 ? src.Unanswered : null);
+
         Rounded(config.NewConfig<MatchRecord, MatchRecordResponse>());
         Rounded(config.NewConfig<TeamMatchStats, TeamMatchStatsResponse>());
         Rounded(config.NewConfig<PlayerMatchStats, PlayerMatchStatsResponse>());
