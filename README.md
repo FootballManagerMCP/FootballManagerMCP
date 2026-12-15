@@ -26,6 +26,7 @@ hidden unless you ask for them.
 - [Safety](#safety)
 - [Requirements](#requirements)
 - [Setup](#setup)
+- [Setup on a Mac](#setup-on-a-mac)
 - [Updating](#updating)
 - [Configuration](#configuration)
 - [Troubleshooting](#troubleshooting)
@@ -135,7 +136,8 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
 
 ## Requirements
 
-- **Windows 10 or 11**, with **Football Manager 27 on Steam**. Built and tested on game version 27.0.0.2493426; on
+- **Windows 10 or 11** (or an Apple Silicon Mac, see [Setup on a Mac](#setup-on-a-mac)), with **Football Manager 27
+  on Steam**. Built and tested on game version 27.0.0.2493426; on
   27.0.1.2494769 the plugin loads and the tools read the game, while changes haven't been tried yet.
 - **[BepInEx 6](https://builds.bepinex.dev/projects/bepinex_be), IL2CPP build.** Tested with 6.0.0-be.791; the setup
   below links that build.
@@ -303,6 +305,36 @@ With the game running, your save loaded and the API started, ask your assistant:
 - "Which of my tactic slots suits this squad best?"
 - "Scout my next opponent."
 
+## Setup on a Mac
+
+MCPFM also runs on an Apple Silicon Mac, with no code change. This was tried on macOS 27.2.1 with Football Manager 27
+27.2.0.2531741 on Steam, in Simplified Chinese: the plugin loads and the read tools answer. Changes haven't been tried.
+
+The Windows steps above apply, with these differences:
+
+1. **BepInEx.** The Windows build doesn't run on a Mac: you need a macOS build of BepInEx 6 IL2CPP that works with
+   FM27. The one tried here is the BepInEx 6.0.0-be.788 that the
+   [Heffem mods](https://github.com/christophersemard/heffem-mods) Mac installers set up, adapted from the
+   [community macOS build](https://sortitoutsi.net/content/77878/bepinex-6-be-unity-il2cpp-macos-intel-apple-silicon).
+   It lives in an `FM27-BepInEx` folder inside the game folder and starts the game through a Steam launch option.
+   Start the game with it once, so it generates `FM27-BepInEx/BepInEx/interop`.
+2. **.NET 10 SDK.** For example `brew install dotnet`.
+3. **Build and install the plugin.** Point the build at the package's `BepInEx` folder:
+
+   ```bash
+   dotnet build src/Plugin/FootballManager.Plugin -p:BepInExDir="$HOME/Library/Application Support/Steam/steamapps/common/Football Manager 27/FM27-BepInEx/BepInEx"
+   ```
+
+   **Check:** `FM27-BepInEx/BepInEx/plugins/MCPFM/FootballManager.Plugin.dll` exists in the game folder, and after the
+   game starts, `FM27-BepInEx/BepInEx/LogOutput.log` has `Listening on http://localhost:5121/`.
+4. **Checks with curl.** Use `curl` where the Windows steps say `curl.exe`.
+5. **Paths.** In the client and skill steps, use your clone's path, for example:
+
+   ```bash
+   claude mcp add --scope user football-manager -- dotnet run --project ~/Code/MCPFM/src/McpServer
+   cp -R ~/Code/MCPFM/skills/fm-tactical-analysis ~/.claude/skills/
+   ```
+
 ## Updating
 
 **After pulling new code:**
@@ -378,7 +410,8 @@ Change the plugin's port in `mcpfm.bridge.cfg` and `InfrastructureSettings__Game
 
 ## Known limits
 
-- **Windows and Steam only**, tested on 27.0.0.2493426 (reads also on 27.0.1.2494769) with the game in French. The
+- **Steam only.** Windows is tested on 27.0.0.2493426 (reads also on 27.0.1.2494769) with the game in French; macOS
+  reads were tried on 27.2.0.2531741 with the game in Simplified Chinese. The
   tools use the game's ids rather than its text, so other languages should work, but they haven't been tested.
 - **Game updates can break it** (see [Updating](#updating)).
 - **Some data is the game's, as it keeps it.** Teams far from your competitions have few match numbers. A substitute's
