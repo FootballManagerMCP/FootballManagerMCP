@@ -42,6 +42,7 @@ public class FinancesBridgeClientTests
 
         Assert.Equal((2, 1), (game.RecordReads, game.ListReads));
         Assert.Equal(("Chelsea", 81000000L), (finances.ClubName, finances.Balance!.Value));
+        Assert.Null(finances.BalanceDisplay);
     }
 
     [Fact]
@@ -96,6 +97,27 @@ public class FinancesBridgeClientTests
 
         Assert.Empty(finances.TransferClauses);
         Assert.Empty(finances.Debts!.Instalments);
+    }
+
+    [Fact]
+    public async Task Budget_displays_use_the_games_currency_and_keep_the_raw_amounts()
+    {
+        const string answer = """
+            { "values": {
+              "TransferBudget": 8724294,
+              "OverallBalance": -1000,
+              "TransferExpenditureThisSeason": 50000
+            } }
+            """;
+        const string money = """{ "8724294": "€10.42M", "-1000": "-€1,195", "50000": "cash#1" }""";
+
+        var finances = await Client(new QueuedHandler([answer], [NoClauses], money)).GetFinancesAsync();
+
+        Assert.Equal(8724294, finances.TransferBudget);
+        Assert.Equal("€10.42M", finances.TransferBudgetDisplay);
+        Assert.Equal("-€1,195", finances.BalanceDisplay);
+        Assert.Equal(50000, finances.TransferSpendingThisSeason);
+        Assert.Null(finances.TransferSpendingThisSeasonDisplay);
     }
 
     private static FinancesBridgeClient Client(HttpMessageHandler game)

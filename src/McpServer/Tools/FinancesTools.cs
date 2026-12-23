@@ -22,8 +22,9 @@ public static class FinancesTools
                  "projections of the balance, profit or loss, turnover and " +
                  "transfer budget at the end of this season and the next two. Amounts are in pounds (currency " +
                  "'GBP'), the unit the game keeps money in whatever currency its screens show, and wages are per " +
-                 "week; next to them come the game's own texts in the screens' currency (e.g. '18 744 € p/m'), which " +
-                 "are what to quote to the user. A section the game doesn't let the manager see is left out. This " +
+                 "week. Prefer balanceDisplay, transferBudgetDisplay, transferSpendingThisSeasonDisplay and the " +
+                 "wage texts in the game's configured currency and period (e.g. '18 744 € p/m'), when present. " +
+                 "A section the game doesn't let the manager see is left out. This " +
                  "only reads. Fails with a 503 when the game isn't running or no save is loaded.")]
     public static async Task<string> GetFinances(IHttpClientFactory httpFactory)
     {

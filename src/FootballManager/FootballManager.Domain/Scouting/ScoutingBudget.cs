@@ -13,6 +13,12 @@ public class ScoutingBudget
     public long? SpentThisSeason { get; set; }
     public long? SpentThisMonth { get; set; }
 
+    /// <summary>Amounts formatted by Football Manager in its configured currency, when available.</summary>
+    public string? BudgetDisplay { get; set; }
+    public string? SpentThisSeasonDisplay { get; set; }
+    public string? SpentThisMonthDisplay { get; set; }
+    public string? RemainingDisplay { get; set; }
+
     public long? Remaining => Budget - SpentThisSeason;
 
     /// <summary>The share of the season's budget spent so far, in percent.</summary>
