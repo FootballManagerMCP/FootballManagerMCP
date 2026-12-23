@@ -8,7 +8,7 @@ namespace FootballManager.Tests;
 /// Answers the plugin's record reads with the next of the given records and its list reads ("list=") with the next of
 /// the given lists, the last one again once they run out: a game whose answers change between reads, read in any order.
 /// </summary>
-public sealed class QueuedHandler(string[] records, string[] lists) : HttpMessageHandler
+public sealed class QueuedHandler(string[] records, string[] lists, string? money = null) : HttpMessageHandler
 {
     private readonly ConcurrentDictionary<bool, int> _answered = new();
 
@@ -17,6 +17,16 @@ public sealed class QueuedHandler(string[] records, string[] lists) : HttpMessag
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (request.RequestUri?.AbsolutePath == "/money")
+        {
+            return Task.FromResult(money is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("Unknown endpoint") }
+                : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(money, Encoding.UTF8, "application/json")
+                });
+        }
+
         var isList = request.RequestUri?.Query.Contains("list=", StringComparison.Ordinal) == true;
         var answers = isList ? lists : records;
         var index = _answered.AddOrUpdate(isList, 1, (_, count) => count + 1) - 1;

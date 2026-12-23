@@ -72,7 +72,17 @@ internal sealed class ScoutingBridgeClient(
                 .Props([ScoutingConstants.Budget, ScoutingConstants.CostsThisSeason, ScoutingConstants.CostsThisMonth]),
             cancellationToken);
 
-        return budget.Values.Adapt<ScoutingBudget>();
+        var result = budget.Values.Adapt<ScoutingBudget>();
+        var displays = await bridge.FormatMoneyAsync(
+            [result.Budget, result.SpentThisSeason, result.SpentThisMonth, result.Remaining], cancellationToken);
+        result.BudgetDisplay = Display(result.Budget);
+        result.SpentThisSeasonDisplay = Display(result.SpentThisSeason);
+        result.SpentThisMonthDisplay = Display(result.SpentThisMonth);
+        result.RemainingDisplay = Display(result.Remaining);
+
+        return result;
+
+        string? Display(long? amount) => amount is { } value ? displays.GetValueOrDefault(value) : null;
     }
 
     public async Task<List<RecruitmentFocus>> GetFocusesAsync(CancellationToken cancellationToken = default)

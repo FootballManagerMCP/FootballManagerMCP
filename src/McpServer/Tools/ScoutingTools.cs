@@ -14,7 +14,8 @@ public static class ScoutingTools
                  "shortlists (name, size, the default one, the one the shortlist screen shows, which get_scouted_players " +
                  "reads); the season's scouting budget " +
                  "with what's been spent this season and this month, what's left and the share spent (in pounds " +
-                 "sterling, the unit the game keeps money in, whatever currency its screens show); the club's scouts with " +
+                 "sterling for raw numeric fields, with display fields in the game's configured currency when available); " +
+                 "the club's scouts with " +
                  "their judging player ability and potential (1-20); and every recruitment focus (the standing briefs " +
                  "the scouts work to) with its id, name, status, the areas and scouts covering it, who created it and " +
                  "when, its age range, the minimum current and potential ability stars it asks for (0-20 scale, 20 = " +

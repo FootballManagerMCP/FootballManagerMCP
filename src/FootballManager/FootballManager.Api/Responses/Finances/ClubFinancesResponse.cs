@@ -11,6 +11,11 @@ public class ClubFinancesResponse
     public long? Balance { get; set; }
     public long? TransferBudget { get; set; }
     public long? TransferSpendingThisSeason { get; set; }
+
+    /// <summary>Amounts formatted by Football Manager in its configured currency, when available.</summary>
+    public string? BalanceDisplay { get; set; }
+    public string? TransferBudgetDisplay { get; set; }
+    public string? TransferSpendingThisSeasonDisplay { get; set; }
     public WageBillResponse? Wages { get; set; }
     public FinancePeriodResponse? ThisSeason { get; set; }
     public FinancePeriodResponse? LastSeason { get; set; }
