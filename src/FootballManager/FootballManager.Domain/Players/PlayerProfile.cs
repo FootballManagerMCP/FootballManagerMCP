@@ -100,6 +100,9 @@ public class PlayerProfile
     public List<PlayerAttribute> Attributes { get; set; } = [];
     public ScoutReport? Report { get; set; }
 
+    /// <summary>His best places in each of the user's tactics; empty when not asked for or not rated.</summary>
+    public List<PlayerTacticalFit> TacticalFit { get; set; } = [];
+
     /// <summary>Hidden. Only requested when the user agreed to see hidden data; null when masked.</summary>
     public int? CurrentAbility { get; set; }
 

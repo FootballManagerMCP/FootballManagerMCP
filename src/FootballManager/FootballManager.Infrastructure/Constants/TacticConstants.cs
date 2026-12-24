@@ -101,6 +101,14 @@ internal static class TacticConstants
     public const string SlotPlayerName = "Player." + GameConstants.Name;
     public const string SlotPlayerEffectiveness = "TacticalEffectiveness.OverallEffectiveness";
 
+    // A player's best places in a slot, as his scout report lists them, for players of any club. The user's team
+    // answers, given the player as Person (contexts TacticIndex and ComparisonPeriod too); on the player it stays empty.
+    public const string PlayerFit = "Team.TopTacticalEffectivenessListForPlayer";
+    public const string FitInPossession = "IpPositionAndRole.DisplayValue";
+    public const string FitOutOfPossession = "OopPositionAndRole.DisplayValue";
+
+    public static readonly string[] Slots = [Slot1Name, Slot2Name, Slot3Name, Slot1Valid, Slot2Valid, Slot3Valid];
+
     // A slot's positions with role abbreviations (on a player, contexts HumanTeam and TacticIndex).
     public const string SlotPositions = "TacticalEffectivenessIPPositionsList";
 

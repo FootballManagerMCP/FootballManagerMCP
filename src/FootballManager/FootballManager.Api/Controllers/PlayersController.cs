@@ -22,7 +22,7 @@ public class PlayersController(IPlayerService playerService) : ControllerBase
     /// <param name="playerId">FM's unique id for the player.</param>
     /// <param name="includeAttributes">Include visible attributes (1-20, ranges or masked by scouting).</param>
     /// <param name="includeStats">Include this season's competitive numbers (goals, xG, xA, key passes, ...).</param>
-    /// <param name="includeReport">Include the latest scout or coach report (pros, cons, expected fee/wage, interest).</param>
+    /// <param name="includeReport">Include the latest scout or coach report (pros, cons, expected fee/wage, interest) and his tactical effectiveness in the user's tactics.</param>
     /// <param name="includeHidden">Include hidden personality attributes and current/potential ability (masked without the In-Game Editor).</param>
     [HttpGet("{playerId:int}")]
     public async Task<Results<Ok<PlayerProfileResponse>, BadRequest, NotFound, ProblemHttpResult>> GetAsync(
