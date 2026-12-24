@@ -85,6 +85,10 @@ public class PlayerProfileResponse
     public Dictionary<string, Dictionary<string, string?>>? Attributes { get; set; }
 
     public ScoutReportResponse? Report { get; set; }
+
+    /// <summary>His best places in each of the user's tactics, with his tactical effectiveness there.</summary>
+    public List<PlayerTacticalFitResponse>? TacticalFit { get; set; }
+
     public int? CurrentAbility { get; set; }
     public int? PotentialAbility { get; set; }
 

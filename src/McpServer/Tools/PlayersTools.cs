@@ -13,7 +13,9 @@ public static class PlayersTools
                  "scouting knowledge/stars/grade/best role (English role key) and market/loan status; plus season " +
                  "stats (appearances, minutes, goals, assists, xG, xA, key passes, pass %), contract summary (end date, " +
                  "wage, transfer value, asking price), visible attributes (1-20, ranges while scouting is partial, or " +
-                 "masked when unscouted) and latest scout/coach report (pros, cons, expected fee/wage, interest). " +
+                 "masked when unscouted), latest scout/coach report (pros, cons, expected fee/wage, interest) and " +
+                 "tacticalFit: his best places in each of the user's tactic slots, with his tactical effectiveness there " +
+                 "(0-100, a range while scouting is partial). " +
                  "Footedness and player traits appear when scouted (or for your own squad); own-club contracted players " +
                  "also include full contract bonuses/clauses, squad status, loan terms and promises. Reaches any player " +
                  "in your squad, scouting lists, teams or competitions read so far, or found via search_database. Fails " +
@@ -27,7 +29,7 @@ public static class PlayersTools
         bool includeAttributes = true,
         [Description("Include this season's competitive stats (appearances, minutes, goals, xG, xA, ...). Default true.")]
         bool includeStats = true,
-        [Description("Include the latest scout or coach report (pros, cons, expected fee/wage, interest). Default true.")]
+        [Description("Include the latest scout or coach report (pros, cons, expected fee/wage, interest) and tacticalFit. Default true.")]
         bool includeReport = true,
         [Description("Include hidden data: personality attributes and current/potential ability. FM keeps these hidden " +
                      "on purpose and seeing them changes how the game is played, so you MUST ask the user and get " +

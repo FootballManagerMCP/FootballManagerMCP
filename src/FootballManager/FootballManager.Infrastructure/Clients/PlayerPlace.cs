@@ -23,6 +23,12 @@ internal sealed record PlayerPlace(
         return placed;
     }
 
+    /// <summary>The query with the player passed as the named context, whatever the query's own root.</summary>
+    public BridgeQuery PassedAs(string context, BridgeQuery query)
+    {
+        return On(query).Ref(context, $"{Root}/{Path}");
+    }
+
     /// <summary>The player himself, read from his root.</summary>
     public BridgeQuery Read()
     {

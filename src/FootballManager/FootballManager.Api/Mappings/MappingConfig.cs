@@ -119,6 +119,7 @@ public class MappingConfig
             .Map(dest => dest.Traits, src => src.Traits.Count > 0 ? src.Traits : null)
             .Map(dest => dest.Statuses, src => src.Statuses.Count > 0 ? src.Statuses : null)
             .Map(dest => dest.Promises, src => src.Promises.Count > 0 ? src.Promises : null)
+            .Map(dest => dest.TacticalFit, src => src.TacticalFit.Count > 0 ? src.TacticalFit : null)
             .Map(dest => dest.KnowledgeLevel, src => src.KnowledgeLevel == null ? null : $"{src.KnowledgeLevel}/{src.KnowledgeMax}")
             .Map(dest => dest.IsShortlisted, src => src.IsShortlisted ? true : (bool?)null)
             .Map(dest => dest.IsBeingScouted, src => src.IsBeingScouted ? true : (bool?)null)
