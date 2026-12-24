@@ -1,5 +1,9 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
+using FootballManager.Domain.Matches;
 using FootballManager.Domain.Teams;
+using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Scouting;
 using FootballManager.Infrastructure.Dtos.Teams;
 
@@ -16,7 +20,7 @@ internal static partial class OppositionReportMapping
             .ToList();
     }
 
-    public static BannedPlayer Ban(BridgeBanDto ban, BridgeReportPlayerDto? player)
+    public static BannedPlayer Ban(BridgeBanDto ban, BridgeReportPlayerDto? player, BanMatch? nextAvailable = null)
     {
         return new BannedPlayer
         {
@@ -24,7 +28,42 @@ internal static partial class OppositionReportMapping
             Name = player?.Name,
             Reason = ban.ActiveBanReason,
             MatchesRemaining = ban.ActiveBanMatchesRemaining,
-            Scope = ban.BanScope?.BanScopeString
+            Scope = ban.BanScope?.BanScopeString,
+            NextAvailable = nextAvailable
+        };
+    }
+
+    public static BookingRisk Risk(BridgePotentialBanDto ban, BridgeReportPlayerDto? player, BanMatch? nextMatchAtRisk)
+    {
+        return new BookingRisk
+        {
+            PlayerId = player?.Id,
+            Name = player?.Name,
+            Scope = ban.BanScope?.BanScopeString,
+            YellowCards = ban.PotentialBanYellowsAccumulated,
+            BanThreshold = ban.PotentialBanYellowsMax,
+            Description = ban.Description,
+            NextMatchAtRisk = nextMatchAtRisk
+        };
+    }
+
+    // Seen from the player's team; a fixture without a date yet has nothing to show.
+    public static BanMatch? Match(BridgeFixtureDto? fixture, int teamId)
+    {
+        if (fixture is not { HasDate: true })
+        {
+            return null;
+        }
+
+        var isHome = fixture.HomeTeamId == teamId;
+
+        return new BanMatch
+        {
+            Date = DateOnly.ParseExact(fixture.Date!, MatchConstants.DateFormat, CultureInfo.InvariantCulture),
+            Competition = fixture.Competition,
+            OpponentId = isHome ? fixture.AwayTeamId : fixture.HomeTeamId,
+            Opponent = isHome ? fixture.AwayTeamName : fixture.HomeTeamName,
+            Venue = isHome ? Venue.Home : Venue.Away
         };
     }
 
