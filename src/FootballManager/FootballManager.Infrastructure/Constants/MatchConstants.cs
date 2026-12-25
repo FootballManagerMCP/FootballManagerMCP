@@ -105,6 +105,25 @@ internal static class MatchConstants
 
     public static readonly string[] PlayerStatsPeople = [PlayerStatsPlayer, PlayerStatsName, PlayerStatsId];
 
+    // The Data Hub's charts. Action zones stay for every match played; the pass maps, average positions and heat maps
+    // only for the last five.
+    public static readonly string[] Charts =
+    [
+        "ActionZonesVisualisation", "HomePassMap", "AwayPassMap", "HomeAveragePositionMap", "AwayAveragePositionMap"
+    ];
+
+    // A heat map is asked for one player (context person, an item of his side's list) and one possession mode, as the
+    // heat map card's buttons number them.
+    public const string HomeHeatMap = "HomeHeatMap";
+    public const string AwayHeatMap = "AwayHeatMap";
+    public const string HomeHeatMapPlayers = "HeatMapHomeTeamPlayerList";
+    public const string AwayHeatMapPlayers = "HeatMapAwayTeamPlayerList";
+    public const string HeatMapPerson = "person";
+    public const string PossessionMode = "possessionmode";
+    public const int AnyPossession = 0;
+    public const int WithBall = 1;
+    public const int WithoutBall = 2;
+
     // A list belonging to the fixture at a place in the fixture list.
     public static string OfFixture(int index, string list)
     {

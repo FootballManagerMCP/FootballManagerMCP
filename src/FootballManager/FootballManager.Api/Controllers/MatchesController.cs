@@ -50,4 +50,20 @@ public class MatchesController(IMatchesService matchesService) : ControllerBase
         var result = await matchesService.GetMatchAsync(date, cancellationToken);
         return result.ToGetResult<MatchDetail, MatchDetailResponse>(m => m.Adapt<MatchDetailResponse>());
     }
+
+    /// <summary>
+    /// A match's Data Hub charts: both teams' action zones, average positions and pass maps or, with a player, his heat
+    /// map. 404 when there's no such match, or no heat map for the player.
+    /// </summary>
+    /// <param name="date">The match date, yyyy-MM-dd.</param>
+    /// <param name="playerId">A player of either team, to get his heat map instead of the teams' charts.</param>
+    [HttpGet("{date}/charts")]
+    public async Task<Results<Ok<MatchChartsResponse>, BadRequest, NotFound, ProblemHttpResult>> GetMatchChartsAsync(
+        string date,
+        [FromQuery] int? playerId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await matchesService.GetMatchChartsAsync(date, playerId, cancellationToken);
+        return result.ToGetResult<MatchCharts, MatchChartsResponse>(m => m.Adapt<MatchChartsResponse>());
+    }
 }

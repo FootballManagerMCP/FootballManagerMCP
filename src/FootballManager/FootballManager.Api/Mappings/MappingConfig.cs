@@ -447,6 +447,10 @@ public class MappingConfig
             .Map(dest => dest.LineupRearranged, src => src.LineupRearranged ? true : (bool?)null)
             .Map(dest => dest.Analysis, src => src.Analysis, src => src.Analysis.Count > 0);
 
+        config.NewConfig<MatchCharts, MatchChartsResponse>();
+        config.NewConfig<TeamCharts, TeamChartsResponse>();
+        config.NewConfig<PlayerHeatMap, PlayerHeatMapResponse>();
+
         // The match being played: flags left out when false, lists when empty.
         Rounded(config.NewConfig<LiveMatchPlayer, LiveMatchPlayerResponse>())
             .Map(dest => dest.HasLeft, src => src.HasLeft ? true : (bool?)null)
