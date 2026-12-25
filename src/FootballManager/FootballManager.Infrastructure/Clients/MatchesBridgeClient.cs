@@ -1,3 +1,4 @@
+using System.Globalization;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Tactics;
@@ -84,6 +85,95 @@ internal sealed class MatchesBridgeClient(GameBridge bridge, GameVocabulary voca
             PlayerOfTheMatch = PlayerOfTheMatch(await events, people),
             Analysis = Analysis(await events)
         };
+    }
+
+    // The charts are big records, so these reads go one after another rather than all at once.
+    public async Task<MatchCharts?> GetMatchChartsAsync(DateOnly date, int? playerId = null, CancellationToken cancellationToken = default)
+    {
+        var team = await TeamAsync(cancellationToken);
+        var summaries = Summaries(await FixturesAsync(cancellationToken), team.TeamId);
+        var found = summaries.FindIndex(match => match.Summary.Date == date);
+
+        if (found < 0)
+        {
+            return null;
+        }
+
+        var (summary, index) = summaries[found];
+
+        if (!summary.IsPlayed)
+        {
+            return new MatchCharts { Summary = summary };
+        }
+
+        var isHome = summary.Venue == Venue.Home;
+        var ours = await PeopleAsync(index, isHome, cancellationToken);
+        var theirs = await PeopleAsync(index, !isHome, cancellationToken);
+
+        if (playerId is { } id)
+        {
+            var inOurs = ours.Values.Any(person => person.Id == id);
+
+            return new MatchCharts
+            {
+                Summary = summary,
+                HeatMap = await HeatMapAsync(index, inOurs == isHome, inOurs ? ours : theirs, id, cancellationToken)
+            };
+        }
+
+        var read = await bridge.GetListAsync<BridgeMatchChartsDto>(
+            Fixtures().Index(index).Props(MatchConstants.Charts), cancellationToken);
+        var charts = read.Items.FirstOrDefault()?.Values ?? new BridgeMatchChartsDto();
+
+        var home = MatchChartsMapping.Team(
+            charts.ActionZonesVisualisation?.HomeTeamActionZonesData, charts.HomePassMap, charts.HomeAveragePositionMap, isHome ? ours : theirs);
+        var away = MatchChartsMapping.Team(
+            charts.ActionZonesVisualisation?.AwayTeamActionZonesData, charts.AwayPassMap, charts.AwayAveragePositionMap, isHome ? theirs : ours);
+
+        return new MatchCharts { Summary = summary, Team = isHome ? home : away, Opponent = isHome ? away : home };
+    }
+
+    // Null when the player didn't play, or the game no longer keeps the match's heat maps.
+    private async Task<PlayerHeatMap?> HeatMapAsync(
+        int match, bool isHome, Dictionary<int, BridgeMatchPersonDto> people, int playerId, CancellationToken cancellationToken)
+    {
+        var list = isHome ? MatchConstants.HomeHeatMapPlayers : MatchConstants.AwayHeatMapPlayers;
+        var read = await bridge.GetListAsync<BridgeHeatMapPlayersDto>(
+            Fixtures().Index(match).Props([list]), cancellationToken, gapsExpected: true);
+
+        var lists = read.Items.FirstOrDefault()?.Values;
+        var players = (isHome ? lists?.HeatMapHomeTeamPlayerList : lists?.HeatMapAwayTeamPlayerList) ?? [];
+        var place = players.FindIndex(player => people.GetValueOrDefault(player.Player?.Index ?? -1)?.Id == playerId);
+
+        if (place < 0)
+        {
+            return null;
+        }
+
+        var person = MatchConstants.OfFixture(match, $"{list}[{place.ToString(CultureInfo.InvariantCulture)}]");
+
+        return new PlayerHeatMap
+        {
+            PlayerId = playerId,
+            Name = people[players[place].Player!.Index!.Value].Name,
+            Overall = await HeatAsync(match, isHome, person, MatchConstants.AnyPossession, cancellationToken),
+            InPossession = await HeatAsync(match, isHome, person, MatchConstants.WithBall, cancellationToken),
+            OutOfPossession = await HeatAsync(match, isHome, person, MatchConstants.WithoutBall, cancellationToken)
+        };
+    }
+
+    private async Task<List<List<int>>?> HeatAsync(int match, bool isHome, string person, int mode, CancellationToken cancellationToken)
+    {
+        var read = await bridge.GetListAsync<BridgeHeatMapsDto>(
+            Fixtures()
+                .Index(match)
+                .Ref(MatchConstants.HeatMapPerson, person)
+                .Context(MatchConstants.PossessionMode, mode)
+                .Props([isHome ? MatchConstants.HomeHeatMap : MatchConstants.AwayHeatMap]),
+            cancellationToken);
+
+        var maps = read.Items.FirstOrDefault()?.Values;
+        return MatchChartsMapping.Heat(isHome ? maps?.HomeHeatMap : maps?.AwayHeatMap);
     }
 
     // The season's fixtures, oldest first, sized like the game's fixtures screen.

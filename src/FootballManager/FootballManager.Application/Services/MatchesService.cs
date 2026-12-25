@@ -13,6 +13,9 @@ public interface IMatchesService
 
     Task<Result<MatchDetail>> GetMatchAsync(string date, CancellationToken cancellationToken = default);
 
+    /// <summary>A match's Data Hub charts, or one player's heat map; not found when the game has no such match or map.</summary>
+    Task<Result<MatchCharts>> GetMatchChartsAsync(string date, int? playerId = null, CancellationToken cancellationToken = default);
+
     /// <summary>The user's match being played, as it stands; not found when none is.</summary>
     Task<Result<LiveMatch>> GetLiveMatchAsync(CancellationToken cancellationToken = default);
 }
@@ -136,11 +139,45 @@ public class MatchesService(
         });
     }
 
+    public async Task<Result<MatchCharts>> GetMatchChartsAsync(
+        string date, int? playerId = null, CancellationToken cancellationToken = default)
+    {
+        if (!TryParse(date, out var day))
+        {
+            return Result.Fail<MatchCharts>(InvalidDate(nameof(date)));
+        }
+
+        MatchCharts? charts;
+
+        try
+        {
+            charts = await gameClient.GetMatchChartsAsync(day, playerId, cancellationToken);
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<MatchCharts>(new GameUnavailableError(exception.Message));
+        }
+
+        return charts is null || (playerId is not null && charts.HeatMap is null)
+            ? Result.Fail<MatchCharts>(new EntityDoesNotExistError())
+            : Result.Ok(charts);
+    }
+
+    private static bool TryParse(string date, out DateOnly day)
+    {
+        return DateOnly.TryParseExact(date, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+    }
+
+    private static ValidationError InvalidDate(string name)
+    {
+        return new ValidationError(name, [$"Use the match date as {DateFormat}, e.g. 2026-10-11."]);
+    }
+
     public async Task<Result<MatchDetail>> GetMatchAsync(string date, CancellationToken cancellationToken = default)
     {
-        if (!DateOnly.TryParseExact(date, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        if (!TryParse(date, out var day))
         {
-            return Result.Fail<MatchDetail>(new ValidationError(nameof(date), [$"Use the match date as {DateFormat}, e.g. 2026-10-11."]));
+            return Result.Fail<MatchDetail>(InvalidDate(nameof(date)));
         }
 
         MatchDetail? match;

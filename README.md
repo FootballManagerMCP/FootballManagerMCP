@@ -64,6 +64,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `set_tactic` | Builds or changes a tactic in a slot: shape, roles, lineup, instructions |
 | Matches | `get_matches` | Your season so far, match by match, with the shape you played |
 | | `get_match` | One match in depth: both teams' numbers, goals, red cards, shoot-outs, substitutions, every player's position, role and stats, the game's post-match analysis, and the tactical changes you made during it when the API watched it |
+| | `get_match_charts` | Where a match was played: both teams' action zones, average positions and passing links, or one player's heat map |
 | | `get_live_match` | Your match while it's being played: clock, score, both teams' numbers, goals and bookings, your players' live ratings, condition and stats, the bench, momentum, your staff's touchline feedback, and the tactic you're playing with and the changes made to it so far |
 | Opponents | `get_team` | A scouting report on any team: record, style home and away, usual shapes and starters, squad |
 | | `get_opposition_report` | The opposition report for any team: the game's view of the next meeting, key player, strengths and weaknesses, injuries with expected return, bans in every competition |
