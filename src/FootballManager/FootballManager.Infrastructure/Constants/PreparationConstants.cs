@@ -67,13 +67,24 @@ internal static class PreparationConstants
     public const string InjuryList = "CurrentInjuryList";
     public const string ReturnsNote = "InjuryExpectedReturnsNextFixtureString";
     public const string Bans = "AllCompsActiveBans";
+    public const string PotentialBans = "AllCompsPotentialBans";
     public const string BannedPlayer = "player";
+    public const string BanNextAvailable = "ActiveBanNextAvailableFixture";
+    public const string BanNextAtRisk = "PotentialBanNextFixtureAtRisk";
+    public const string FixtureReference = "Fixture";
     public const string InjuryDescription = "CurrentInjury.InjuryDescription";
     public const string InjuryReturn = "CurrentInjury.InjuryDurationLong";
     public const string InjuryReturnDays = "CurrentInjury.InjuryReturnDays";
 
     public static readonly string[] ReportPaths =
-        [Strengths, Weaknesses, Assessment, KeyPlayerId, KeyPlayerName, ReportScout, ReturnsNote, Bans];
+        [Strengths, Weaknesses, Assessment, KeyPlayerId, KeyPlayerName, ReportScout, ReturnsNote, Bans, PotentialBans];
+
+    // The match a ban or a booking risk points to.
+    public static readonly string[] BanMatchPaths =
+    [
+        MatchConstants.Date, MatchConstants.Competition, MatchConstants.HomeTeamId, MatchConstants.HomeTeamName,
+        MatchConstants.AwayTeamId, MatchConstants.AwayTeamName
+    ];
 
     public static readonly string[] InjuredPaths =
         [GameConstants.UniqueId, GameConstants.Name, GameConstants.Positions, InjuryDescription, InjuryReturn, InjuryReturnDays];
