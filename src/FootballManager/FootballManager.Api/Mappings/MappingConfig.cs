@@ -3,6 +3,7 @@ using FootballManager.Api.Requests.Scouting;
 using FootballManager.Api.Responses.Competitions;
 using FootballManager.Api.Requests.Tactics.Editing;
 using FootballManager.Api.Requests.Training;
+using FootballManager.Api.Responses.Continuing;
 using FootballManager.Api.Responses.Database;
 using FootballManager.Api.Responses.Finances;
 using FootballManager.Api.Responses.Matches;
@@ -16,6 +17,7 @@ using FootballManager.Api.Responses.Teams;
 using FootballManager.Api.Responses.Trials;
 using FootballManager.Api.Responses.Training;
 using FootballManager.Domain.Competitions;
+using FootballManager.Domain.Continuing;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
@@ -248,6 +250,11 @@ public class MappingConfig
 
         config.NewConfig<AnsweredMessage, AnsweredMessageResponse>()
             .Map(dest => dest.HasReplied, src => src.Applied ? src.HasReplied : (bool?)null);
+
+        config.NewConfig<ContinuedGame, ContinuedGameResponse>()
+            .Map(dest => dest.From, src => src.From != src.Date ? src.From : null)
+            .Map(dest => dest.Messages, src => src.Messages.Count > 0 ? src.Messages : null)
+            .Map(dest => dest.MustAnswer, src => src.MustAnswer.Count > 0 ? src.MustAnswer : null);
     }
 
     // Flags and empty lists that only repeat the usual case are left out, keeping long player lists short.

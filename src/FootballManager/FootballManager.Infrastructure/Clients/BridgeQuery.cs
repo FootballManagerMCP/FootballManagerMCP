@@ -29,6 +29,12 @@ internal sealed class BridgeQuery
         return new BridgeQuery(GameConstants.GameRoot);
     }
 
+    /// <summary>The Continue button, whose state says what the game waits for.</summary>
+    public static BridgeQuery FromContinueButton()
+    {
+        return new BridgeQuery(ContinueConstants.Root);
+    }
+
     /// <summary>The match being played, as the match screen holds it; the game takes it down at the final whistle.</summary>
     public static BridgeQuery FromLiveMatch()
     {
