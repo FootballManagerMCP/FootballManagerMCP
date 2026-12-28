@@ -2,8 +2,9 @@ namespace McpServer;
 
 /// <summary>
 /// How far the agent may change the game. The user sets it in the server's configuration (MCPFM_WRITES), where the
-/// agent can't change it. Only answer_message, change_match and continue_game, which can't be undone, go through it so
-/// far; the other tools that change the game rely on their dry run.
+/// agent can't change it. Only answer_message, change_match and continue_game, which can't be undone, and
+/// set_set_pieces, which replaces every routine, go through it so far; the other tools that change the game rely on their
+/// dry run.
 /// </summary>
 public enum WriteMode
 {
