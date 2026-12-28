@@ -37,6 +37,9 @@ public interface IScoutingEditingService
     /// <summary>Makes a new shortlist by name, only when <paramref name="apply"/> is set.</summary>
     Task<Result<ShortlistCreation>> CreateShortlistAsync(string name, bool apply, CancellationToken cancellationToken = default);
 
+    /// <summary>Checks the named shortlist, then selects or deletes it only when <paramref name="apply"/> is set.</summary>
+    Task<Result<ShortlistChange>> ChangeShortlistAsync(string name, bool delete, bool apply, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Adds a player to one of the user's shortlists, named by <paramref name="shortlist"/> (needed once there are
     /// several), only when <paramref name="apply"/> is set.
@@ -361,6 +364,50 @@ public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingG
         catch (GameRejectedException exception)
         {
             return Result.Fail<ShortlistCreation>(new ValidationError("game", [exception.Message]));
+        }
+    }
+
+    public async Task<Result<ShortlistChange>> ChangeShortlistAsync(
+        string name, bool delete, bool apply, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var lists = await scouting.GetShortlistsAsync(cancellationToken);
+            var found = ShortlistNames.Resolve(lists, name, "name");
+            if (found.IsFailed)
+            {
+                return Result.Fail<ShortlistChange>(found.Errors);
+            }
+
+            var target = found.Value;
+            if (delete && target.IsDefault)
+            {
+                return Result.Fail<ShortlistChange>(new ValidationError("name", ["The default shortlist can't be deleted."]));
+            }
+
+            if (apply)
+            {
+                if (delete)
+                {
+                    await scouting.DeleteShortlistAsync(target.Name, cancellationToken);
+                }
+                else
+                {
+                    await scouting.SelectShortlistAsync(target.Name, cancellationToken);
+                }
+
+                lists = await scouting.GetShortlistsAsync(cancellationToken);
+            }
+
+            return Result.Ok(new ShortlistChange { Name = target.Name, Applied = apply, Shortlists = lists });
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<ShortlistChange>(new GameUnavailableError(exception.Message));
+        }
+        catch (GameRejectedException exception)
+        {
+            return Result.Fail<ShortlistChange>(new ValidationError("game", [exception.Message]));
         }
     }
 

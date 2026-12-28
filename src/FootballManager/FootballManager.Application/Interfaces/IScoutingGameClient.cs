@@ -21,6 +21,12 @@ public interface IScoutingGameClient
     /// <summary>The user's shortlists, flagging the one the shortlist screen shows.</summary>
     Task<List<Shortlist>> GetShortlistsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Shows the named shortlist in the game's shortlist screen.</summary>
+    Task SelectShortlistAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes a named non-default shortlist and restores the former selection if it still exists.</summary>
+    Task DeleteShortlistAsync(string name, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// The players of a scouting list, as the club's scouting knows them: the scouting centre's recommendations, the
     /// shortlist, a focus's <paramref name="pool"/> (<paramref name="focusId"/> being one of
@@ -37,5 +43,6 @@ public interface IScoutingGameClient
         bool includeAbility,
         bool includeReport,
         int? take = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? shortlist = null);
 }

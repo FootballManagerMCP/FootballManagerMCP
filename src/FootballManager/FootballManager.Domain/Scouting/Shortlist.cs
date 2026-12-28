@@ -10,6 +10,6 @@ public class Shortlist
 
     public bool IsDefault { get; set; }
 
-    /// <summary>The list the shortlist screen shows, which get_scouted_players reads as the shortlist.</summary>
+    /// <summary>The list the shortlist screen shows, read by get_scouted_players when no name is supplied.</summary>
     public bool IsSelected { get; set; }
 }

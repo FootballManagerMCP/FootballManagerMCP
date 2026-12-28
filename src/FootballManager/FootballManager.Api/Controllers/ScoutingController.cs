@@ -36,6 +36,7 @@ public class ScoutingController(
     /// <param name="includeHidden">Add hidden attributes and current/potential ability (masked without the In-Game Editor).</param>
     /// <param name="includeReport">Add each player's latest scout report: pros, cons, fee, wage demands and interest.</param>
     /// <param name="limit">At most this many players (1-200); the search reads 50 by default, in its own order.</param>
+    /// <param name="shortlist">For the Shortlist source, its name. Defaults to the current selection.</param>
     [HttpGet("players")]
     public async Task<Results<Ok<ScoutedPlayerListResponse>, BadRequest, NotFound, ProblemHttpResult>> GetPlayersAsync(
         [FromQuery] ScoutingSource source = ScoutingSource.Recommendations,
@@ -45,10 +46,11 @@ public class ScoutingController(
         [FromQuery] bool includeHidden = false,
         [FromQuery] bool includeReport = false,
         [FromQuery] int? limit = null,
+        [FromQuery] string? shortlist = null,
         CancellationToken cancellationToken = default)
     {
         var result = await scoutingService.GetPlayersAsync(
-            source, focusId, pool, includeAttributes, includeHidden, includeReport, limit, cancellationToken);
+            source, focusId, pool, includeAttributes, includeHidden, includeReport, limit, cancellationToken, shortlist);
 
         return result.ToGetResult<ScoutedPlayerList, ScoutedPlayerListResponse>(l => l.Adapt<ScoutedPlayerListResponse>());
     }
@@ -132,6 +134,28 @@ public class ScoutingController(
     {
         var result = await editingService.CreateShortlistAsync(request.Name, apply, cancellationToken);
         return result.ToGetResult<ShortlistCreation, ShortlistCreationResponse>(c => c.Adapt<ShortlistCreationResponse>());
+    }
+
+    /// <summary>Switches the shortlist dropdown to the named list; only with apply=true.</summary>
+    [HttpPut("shortlists/selection")]
+    public async Task<Results<Ok<ShortlistChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> SelectShortlistAsync(
+        [FromBody] SelectShortlistRequest request,
+        [FromQuery] bool apply = false,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await editingService.ChangeShortlistAsync(request.Name, delete: false, apply, cancellationToken);
+        return result.ToGetResult<ShortlistChange, ShortlistChangeResponse>(change => change.Adapt<ShortlistChangeResponse>());
+    }
+
+    /// <summary>Deletes a named user shortlist; only with apply=true.</summary>
+    [HttpDelete("shortlists")]
+    public async Task<Results<Ok<ShortlistChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> DeleteShortlistAsync(
+        [FromQuery] string name,
+        [FromQuery] bool apply = false,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await editingService.ChangeShortlistAsync(name, delete: true, apply, cancellationToken);
+        return result.ToGetResult<ShortlistChange, ShortlistChangeResponse>(change => change.Adapt<ShortlistChangeResponse>());
     }
 
     /// <summary>

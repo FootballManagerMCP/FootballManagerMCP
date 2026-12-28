@@ -9,7 +9,8 @@ internal static class ScoutingConstants
 {
     // Lists of players.
     public const string Recommendations = "ScoutingCentreActions.Players";
-    public const string PersonSearch = "HumanPersonSearch.PersonList";
+    public const string PersonSearchRecord = "HumanPersonSearch";
+    public const string PersonSearch = PersonSearchRecord + ".PersonList";
     public const string Focuses = "ScoutingInfo.RecruitmentFocusesList";
     public const string Scouts = "Club.Scouts";
 
@@ -36,7 +37,9 @@ internal static class ScoutingConstants
     // its shortlist screen is open.
     public const string Shortlists = "HumanShortlists";
     public const string SelectedShortlist = "HumanSelectedShortlist";
+    public const string SelectShortlistEvent = "EventFmxSelectShortlist";
     public const string CreateShortlistEvent = "EventFmxCreateShortlist";
+    public const string DeleteShortlistConfirmedEvent = "EventFmxDeleteShortlistConfirmed";
     public const string Manager = TeamConstants.OwnTeam + ".Manager";
 
     // On a player.
