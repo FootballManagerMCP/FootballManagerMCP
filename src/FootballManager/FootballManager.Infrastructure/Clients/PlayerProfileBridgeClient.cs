@@ -8,6 +8,7 @@ using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos.Database;
 using FootballManager.Infrastructure.Dtos.Players;
 using FootballManager.Infrastructure.Dtos.Scouting;
+using FootballManager.Infrastructure.Dtos.Tactics;
 using FootballManager.Infrastructure.Mappings;
 using Mapster;
 
@@ -57,6 +58,11 @@ internal sealed class PlayerProfileBridgeClient(
 
         profile.IsOwnClub = located.IsOwnClub;
 
+        if (includeReport)
+        {
+            profile.TacticalFit = await TacticalFitAsync(located.Place, cancellationToken);
+        }
+
         // Only the user's own contracted players expose private bonuses, clauses, agreed playing time and promises.
         if (located.IsOwnClub && profile.TrialUntil is null)
         {
@@ -68,6 +74,58 @@ internal sealed class PlayerProfileBridgeClient(
         }
 
         return profile;
+    }
+
+    // The game rates him in each tactic the user has set up. The rest of his profile stands without it.
+    private async Task<List<PlayerTacticalFit>> TacticalFitAsync(PlayerPlace place, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var tactic = (await bridge.GetRecordAsync<BridgeTacticOverviewDto>(
+                BridgeQuery.OnActiveTactic().Props(TacticConstants.Slots), cancellationToken)).Values;
+
+            (string? Name, bool? Valid)[] slots =
+            [
+                (tactic.Slot1Name, tactic.Slot1Valid),
+                (tactic.Slot2Name, tactic.Slot2Valid),
+                (tactic.Slot3Name, tactic.Slot3Valid)
+            ];
+
+            var fits = await Task.WhenAll(slots
+                .Select((slot, index) => (slot.Name, slot.Valid, Index: index))
+                .Where(slot => slot.Valid == true)
+                .Select(slot => SlotFitAsync(place, slot.Index, slot.Name, cancellationToken)));
+
+            return fits.SelectMany(fit => fit).ToList();
+        }
+        catch (GameUnavailableException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return [];
+        }
+    }
+
+    private async Task<List<PlayerTacticalFit>> SlotFitAsync(
+        PlayerPlace place, int index, string? tactic, CancellationToken cancellationToken)
+    {
+        var list = await bridge.GetListAnsweredAsync<BridgeTacticalFitDto>(TacticalFitQuery(place, index), cancellationToken);
+
+        return list.Items.Select(item =>
+        {
+            var fit = item.Values.Adapt<PlayerTacticalFit>();
+            fit.Slot = index + 1;
+            fit.Tactic = tactic;
+            return fit;
+        }).ToList();
+    }
+
+    internal static BridgeQuery TacticalFitQuery(PlayerPlace place, int slotIndex)
+    {
+        return place.PassedAs(TacticConstants.Person, BridgeQuery.FromHuman())
+            .List(TacticConstants.PlayerFit)
+            .Context(TacticConstants.TacticIndex, slotIndex)
+            .Context(TacticConstants.ComparisonPeriod, TacticConstants.NoComparison)
+            .WithHumanAndTeam()
+            .Props([TacticConstants.FitInPossession, TacticConstants.FitOutOfPossession, TacticConstants.SlotPlayerEffectiveness]);
     }
 
     private async Task<(PlayerPlace Place, bool IsOwnClub)?> LocateAsync(int playerId, CancellationToken cancellationToken)
