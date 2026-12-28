@@ -55,6 +55,40 @@ public class FinancesBridgeClientTests
     }
 
     [Fact]
+    public async Task Income_breakdown_preserves_fractional_percentages()
+    {
+        const string answer = """
+            { "values": { "IncomeBreakdownThisSeason": [
+              { "Name": "Season tickets", "PropertyValue": 810000, "Percentage": 8.58 }
+            ] } }
+            """;
+
+        var finances = await Client(new QueuedHandler([answer], [NoClauses])).GetFinancesAsync();
+
+        Assert.Equal(8.58, Assert.Single(finances.ThisSeason!.IncomeLines).Percentage);
+    }
+
+    [Fact]
+    public async Task Finance_breakdowns_preserve_fractional_month_on_month_changes()
+    {
+        const string answer = """
+            { "values": {
+              "IncomeBreakdownThisSeason": [
+                { "Name": "Gate receipts", "PropertyValue": 810000, "MonthToMonthPercentage": -2.1570956707000732 }
+              ],
+              "ExpenditureBreakdownThisSeason": [
+                { "Name": "Loyalty bonuses", "PropertyValue": 25000, "MonthToMonthPercentage": 0.9207758903503418 }
+              ]
+            } }
+            """;
+
+        var finances = await Client(new QueuedHandler([answer], [NoClauses])).GetFinancesAsync();
+
+        Assert.Equal<double?>(-2.1570956707000732, Assert.Single(finances.ThisSeason!.IncomeLines).MonthOnMonthChange);
+        Assert.Equal<double?>(0.9207758903503418, Assert.Single(finances.ThisSeason.ExpenditureLines).MonthOnMonthChange);
+    }
+
+    [Fact]
     public async Task Instalments_go_with_the_debts_and_the_other_clauses_apart()
     {
         var finances = await Client(new QueuedHandler([Answered], [Clauses])).GetFinancesAsync();
