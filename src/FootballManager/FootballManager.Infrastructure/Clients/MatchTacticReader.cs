@@ -1,5 +1,6 @@
 using FootballManager.Application.Exceptions;
 using FootballManager.Domain.Matches;
+using FootballManager.Domain.Matches.Editing;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Tactics;
@@ -36,7 +37,35 @@ internal sealed class MatchTacticReader(GameBridge bridge, GameVocabulary vocabu
         };
     }
 
-    private static BridgeQuery OnTactic()
+    /// <summary>
+    /// The matchday squad's places in the match, starters then substitutes, and who is on the pitch; null when the game
+    /// left some unanswered.
+    /// </summary>
+    public async Task<List<MatchPlace>?> PlacesAsync(CancellationToken cancellationToken)
+    {
+        var places = (await LineupAsync(inPossession: true, cancellationToken)).Items;
+
+        if (LineupUnanswered(places))
+        {
+            return null;
+        }
+
+        return places
+            .Select((place, index) => (Index: index, place.Values))
+            .Where(place => place.Values.PlayerId is > 0)
+            .Select(place => new MatchPlace
+            {
+                Index = place.Index,
+                PlayerId = place.Values.PlayerId!.Value,
+                Name = place.Values.PlayerName,
+                IsOnPitch = place.Values.Position is not (null or 0),
+                Position = Position(place.Values.Position)
+            })
+            .ToList();
+    }
+
+    /// <summary>A query on the match's tactic, read and written with the user's manager and team, as the match screen does.</summary>
+    public static BridgeQuery OnTactic()
     {
         return BridgeQuery.FromLiveMatch().Base(LiveMatchConstants.Tactic).WithHumanAndTeam();
     }
@@ -85,14 +114,12 @@ internal sealed class MatchTacticReader(GameBridge bridge, GameVocabulary vocabu
 
     // The players on the pitch: those in a place with a position. One who has gone off keeps his place with none (0), and
     // a place left empty answers no position and leaves its player unanswered. Both phases answer in selection index
-    // order. A place with no position answered, or with a position and no player, would pass for a player gone off: the
-    // lineup is then unknown for this look.
+    // order.
     private static List<MatchTacticPlayer>? Players(
         List<BridgeRecordDto<BridgeLineupSlotDto>> inPossession, List<BridgeRecordDto<BridgeLineupSlotDto>> outOfPossession,
         TacticKeys names)
     {
-        if (inPossession.Any(place => Unanswered(place, TacticConstants.PositionValue)
-                || (Unanswered(place, TacticConstants.LineupPlayerId) && place.Values.Position is not 0)))
+        if (LineupUnanswered(inPossession))
         {
             return null;
         }
@@ -110,6 +137,14 @@ internal sealed class MatchTacticReader(GameBridge bridge, GameVocabulary vocabu
                 OutOfPossessionRole = Role(names.Roles(inPossession: false), place.Without.PositionRole)
             })
             .ToList();
+    }
+
+    // A place with no position answered, or with a position and no player, would pass for a player gone off: the lineup is
+    // then unknown for this look.
+    private static bool LineupUnanswered(IEnumerable<BridgeRecordDto<BridgeLineupSlotDto>> places)
+    {
+        return places.Any(place => Unanswered(place, TacticConstants.PositionValue)
+            || (Unanswered(place, TacticConstants.LineupPlayerId) && place.Values.Position is not 0));
     }
 
     private static bool Unanswered(BridgeRecordDto<BridgeLineupSlotDto> place, string path)

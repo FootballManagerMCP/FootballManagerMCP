@@ -39,7 +39,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITacticsGameClient, TacticsBridgeClient>();
         services.AddScoped<ITacticEditorGameClient, TacticEditorBridgeClient>();
         services.AddScoped<IMatchesGameClient, MatchesBridgeClient>();
-        services.AddScoped<ILiveMatchGameClient, LiveMatchBridgeClient>();
+        services.AddScoped<LiveMatchBridgeClient>();
+        services.AddScoped<ILiveMatchGameClient>(provider => provider.GetRequiredService<LiveMatchBridgeClient>());
+        services.AddScoped<IMatchEditorGameClient, MatchEditorBridgeClient>();
         services.AddScoped<MatchTacticReader>();
         services.AddSingleton<ITacticLogStore, FileTacticLogStore>();
         services.AddScoped<TeamsBridgeClient>();

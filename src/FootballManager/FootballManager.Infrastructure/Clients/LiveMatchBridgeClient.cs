@@ -110,7 +110,7 @@ internal sealed class LiveMatchBridgeClient(GameBridge bridge, MatchTacticReader
     // The user's match being played, from the match screen's record: none when the screen isn't up (the plugin has no
     // such root then), or when the match is between two other teams. The game's own "live" flags can't be trusted, the
     // match's or the next fixture's: each has stayed false through a whole match while the other was true.
-    private async Task<(BridgeLiveFixtureDto Fixture, int TeamId, bool IsHome)?> MatchOnAsync(CancellationToken cancellationToken)
+    public async Task<(BridgeLiveFixtureDto Fixture, int TeamId, bool IsHome)?> MatchOnAsync(CancellationToken cancellationToken)
     {
         BridgeLiveFixtureDto match;
 
@@ -183,7 +183,7 @@ internal sealed class LiveMatchBridgeClient(GameBridge bridge, MatchTacticReader
     }
 
     // Both sides' players named for the match, with their condition as it goes.
-    private async Task<List<BridgeMatchPlayerDto>> NamedAsync(CancellationToken cancellationToken)
+    public async Task<List<BridgeMatchPlayerDto>> NamedAsync(CancellationToken cancellationToken)
     {
         var named = await bridge.GetListAsync<BridgeMatchPlayerDto>(
             BridgeQuery.FromLiveMatch()

@@ -21,9 +21,16 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
     // Endpoints that change the game, or what it runs; and those of them whose dryRun=true only describes the change
     // (/set has no dry run: it always writes).
-    private static readonly HashSet<string> WritePaths = ["/set", "/event", "/native", "/move", "/pick", "/load", "/quit", "/continue"];
-    private static readonly HashSet<string> DryRunPaths = ["/event", "/native", "/move", "/pick", "/load", "/quit", "/continue"];
+    private static readonly HashSet<string> WritePaths =
+        ["/set", "/event", "/native", "/move", "/pick", "/substitute", "/match-instruction", "/match-tactics-screen", "/load",
+         "/quit", "/continue"];
+    private static readonly HashSet<string> DryRunPaths =
+        ["/event", "/native", "/move", "/pick", "/substitute", "/match-instruction", "/match-tactics-screen", "/load", "/quit",
+         "/continue"];
     private const string WriteHeader = "X-MCPFM-Write";
+
+    // What /set may change during the user's match: the match tactic's mentality, as the match screen's dropdown does.
+    private const string MatchMentalityPath = "MentalityDropdown";
 
     private readonly HttpListener _listener = new();
 
@@ -91,16 +98,21 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
                     + "repeatable), contexts=true, debug=true, timeoutMs=. A ref path can start from another root: Name:Human/path. "
                     + "Base, list and ref paths can go through a list's item: Team.Division.TeamList[UniqueId=1556].FixtureList or [3]. "
                     + "Writes (confirm=true): /set?<as /get>&path=&value=5|u:5|@Path|@List[Field=value]|@List[Field=value].Field|@List[2].Field.1.Field, "
-                    + "/event?<as /get>&type=role|formation|selection|modify&field=Name:<value> (repeatable)&template=none&dryRun=true, "
+                    + "/event?<as /get>&type=role|formation|selection|modify|submit&field=Name:<value> (repeatable)&template=none&dryRun=true, "
                     + "/native?<as /get>&event=EventFmx...&field=Target:<value>&field=Data:<value>|data=<json record>|data=null&template=none"
                     + "&dryRun=true&hold=<ms> (keeps base bound across the event; props= under it are read before and after), "
                     + "/move?index=<0-10>&to=<position mask>|with=<0-10>&inPossession=true|false, "
                     + "/pick?index=<0-10>&player=<database index> (dryRun=true to only build either). "
+                    + "During the user's match only (confirm=true, or dryRun=true): /substitute?off=<selection index>,...&on=<substitute's "
+                    + "selection index 11-22>,... (paired in order, one confirm), /match-instruction?id=<teamInstructionId>&steps=<-4 to 4>, "
+                    + "/match-tactics-screen (presses the match tactics screen's confirm button, which closes it), "
+                    + "and /set?root=Match&base=Tactic&path=MentalityDropdown&value=@MentalityDropdownOptions[PropertyValue=<id>]; every "
+                    + "other write is refused while a match is on. "
                     + "Investigation save: /session; /load and /quit (confirm=true, or dryRun=true) open it from the start screen and "
                     + "quit the game with it or the start screen loaded, never any other save. /load also needs supervised=true, "
                     + "someone watching the game: on FM 27.0.1 it has opened the most recent save instead (/session then warns). "
-                    + "Writes (/set, /event, /native, /move, /pick, /load, /quit, /continue) are POST requests with the header "
-                    + "X-MCPFM-Write: true, except dry runs (dryRun=true). "
+                    + "Writes (/set, /event, /native, /move, /pick, /substitute, /match-instruction, /match-tactics-screen, /load, "
+                    + "/quit, /continue) are POST requests with the header X-MCPFM-Write: true, except dry runs (dryRun=true). "
                     + "Continue: /continue (confirm=true, or dryRun=true) presses the Continue button as a click does; its state is "
                     + "/get?root=continue&props=State. "
                     + "Recording: /events?start=true[&interop=false][&writes=false][&ui=false][&data=true]|stop=true|clear=true, "
@@ -201,6 +213,9 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/native" => Json(() => SendNativeEventAsync(query)),
         "/move" => Json(() => MoveAsync(query)),
         "/pick" => Json(() => PickAsync(query)),
+        "/substitute" => Json(() => SubstituteAsync(query)),
+        "/match-instruction" => Json(() => StepMatchInstructionAsync(query)),
+        "/match-tactics-screen" => Json(() => ConfirmMatchTacticsAsync(query)),
         "/events" => Text(() => Events(query), "application/json; charset=utf-8"),
         "/squad" => Json(() => DataQueries.RunAsync(SquadQuery(query, null), AnswerTimeout(query), query["debug"] == "true")),
         "/player" => Json(() => DataQueries.RunAsync(
@@ -230,9 +245,25 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         var path = NullIfEmpty(query["path"]) ?? throw new ArgumentException("Name the property to set: path=MentalityDropdown.");
         var value = NullIfEmpty(query["value"]) ?? throw new ArgumentException("Give the value: value=5, value=@Path or value=@List[Field=value].");
         var timeout = AnswerTimeout(query);
+        var getQuery = GetQuery(query);
 
-        await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
-        return await PropertyWriter.SetAsync(GetQuery(query), path, ValueSource.Parse(path, value), timeout);
+        if (getQuery.Root == MatchTactic.Root)
+        {
+            if (getQuery.BasePath != MatchTactic.BasePath || path != MatchMentalityPath || getQuery.FansOut)
+            {
+                throw new ArgumentException(
+                    $"On the match, /set only changes the match tactic's mentality: root={MatchTactic.Root}&base={MatchTactic.BasePath}"
+                    + $"&path={MatchMentalityPath}.");
+            }
+
+            await WriteGuard.EnsureMatchChangeAllowedAsync(query["confirm"] == "true");
+        }
+        else
+        {
+            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
+        }
+
+        return await PropertyWriter.SetAsync(getQuery, path, ValueSource.Parse(path, value), timeout);
     }
 
     private static async Task<string> SendEventAsync(NameValueCollection query)
@@ -301,6 +332,62 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         }
 
         return await LineupPicker.PickAsync(index, player, send, timeout);
+    }
+
+    private static async Task<string> SubstituteAsync(NameValueCollection query)
+    {
+        var off = IntList(query["off"]);
+        var on = IntList(query["on"]);
+        var send = query["dryRun"] != "true";
+        var timeout = AnswerTimeout(query);
+
+        if (off.Count != on.Count)
+        {
+            throw new ArgumentException($"Give one substitute per player going off: {off.Count} off, {on.Count} on.");
+        }
+
+        if (send)
+        {
+            await WriteGuard.EnsureMatchChangeAllowedAsync(query["confirm"] == "true");
+        }
+
+        return await MatchSubstitution.SubstituteAsync(off.Zip(on).ToList(), send, timeout);
+    }
+
+    private static async Task<string> ConfirmMatchTacticsAsync(NameValueCollection query)
+    {
+        var send = query["dryRun"] != "true";
+
+        if (send)
+        {
+            await WriteGuard.EnsureMatchChangeAllowedAsync(query["confirm"] == "true");
+        }
+
+        return await MatchTacticsScreen.ConfirmAsync(send);
+    }
+
+    private static async Task<string> StepMatchInstructionAsync(NameValueCollection query)
+    {
+        var id = ParseOptionalInt(query["id"]) ?? throw new ArgumentException("Name the team instruction: id=<teamInstructionId from /instructions>.");
+        var steps = ParseOptionalInt(query["steps"]) ?? throw new ArgumentException("Say how far to move it: steps=1 (up) or steps=-1 (down).");
+        var send = query["dryRun"] != "true";
+        var timeout = AnswerTimeout(query);
+
+        if (send)
+        {
+            await WriteGuard.EnsureMatchChangeAllowedAsync(query["confirm"] == "true");
+        }
+
+        return await MatchInstructionStepper.StepAsync(id, steps, send, timeout);
+    }
+
+    // A comma-separated list of whole numbers: off=7,10.
+    private static List<int> IntList(string? value)
+    {
+        return (value ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(text => ParseOptionalInt(text)!.Value)
+            .ToList();
     }
 
     // Loading and quitting change what the game runs, so they need confirm=true unless only built (dryRun=true).

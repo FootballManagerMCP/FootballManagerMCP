@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Net.Http.Json;
+using System.Text.Json;
 using ModelContextProtocol.Server;
 
 namespace McpServer.Tools;
@@ -137,5 +139,60 @@ public static class MatchesTools
         var http = httpFactory.CreateClient("FootballManagerApi");
         var response = await http.GetAsync("/api/v1/matches/live");
         return await response.ReadContentOrError();
+    }
+
+    [McpServerTool(Name = "change_match")]
+    [Description("Change the user's match while it's being played, as from the touchline: make substitutions, and set the " +
+                 "mentality and team instructions. Read get_live_match first: it gives the players on the pitch, the " +
+                 "bench, and the mentality and instructions the match is being played with. Anything left out stays as it " +
+                 "is. By default this is a dry run: it checks everything and returns the planned steps without changing " +
+                 "anything. Show the user the plan, and only call again with apply=true once they have agreed: their AI " +
+                 "client then asks them to confirm, unless they set changes to go through on their own. The game plays on " +
+                 "meanwhile unless the user pauses it. The mentality and the instructions take effect at once; an " +
+                 "instruction goes through the options between the one it holds and the one asked for, as the match " +
+                 "screen steps it. Substitutions are made together at the next stoppage and can't be undone; the game " +
+                 "decides how many are left. The substitute takes the position of the player he replaces. Each step " +
+                 "comes back as Done, Failed, Skipped after a failure, or Unchanged. The changes last for this match " +
+                 "only: the tactic slot stays as it is (set_tactic changes it, between matches). It can't change the " +
+                 "formation, positions, roles or player instructions, nor give team talks or shouts. Fails with a 404 " +
+                 "when no match is being played, and with a 503 when the game isn't running.")]
+    public static async Task<string> ChangeMatch(
+        ModelContextProtocol.Server.McpServer server,
+        IHttpClientFactory httpFactory,
+        WritePermission permission,
+        [Description("Mentality key: VeryDefensive, Defensive, Cautious, Balanced, Positive, Attacking or VeryAttacking.")]
+        string? mentality = null,
+        [Description("Team instruction key to option key, as get_tactic_options lists them, e.g. {\"Tempo\": " +
+                     "\"HigherTempo\"}. Instructions not given keep their option.")]
+        Dictionary<string, string>? teamInstructions = null,
+        [Description("The substitutions to make, together.")]
+        List<SubstitutionArgument>? substitutions = null,
+        [Description("False (the default) only checks and plans. True changes the match: only once the user has agreed.")]
+        bool apply = false,
+        CancellationToken cancellationToken = default)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var changes = new { mentality, teamInstructions, substitutions };
+
+        // The dry run, read again just before writing: the user is asked about the match as it stands now.
+        var plan = await http.PostAsJsonAsync("/api/v1/matches/live/changes?apply=false", changes, cancellationToken);
+
+        if (!apply || !plan.IsSuccessStatusCode)
+        {
+            return await plan.ReadContentOrError();
+        }
+
+        var refusal = await permission.RefusalAsync(
+            new ElicitedConfirmation(server),
+            MatchChangeQuestion.From(await plan.Content.ReadAsStringAsync(cancellationToken)),
+            cancellationToken);
+
+        if (refusal is not null)
+        {
+            return JsonSerializer.Serialize(new { applied = false, refused = refusal });
+        }
+
+        var made = await http.PostAsJsonAsync("/api/v1/matches/live/changes?apply=true", changes, cancellationToken);
+        return await made.ReadContentOrError();
     }
 }
