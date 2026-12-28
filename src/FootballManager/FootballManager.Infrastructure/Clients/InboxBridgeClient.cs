@@ -15,6 +15,10 @@ namespace FootballManager.Infrastructure.Clients;
 // click on one of their buttons does.
 internal sealed class InboxBridgeClient(GameBridge bridge, GameVocabulary vocabulary) : IInboxGameClient
 {
+    // Just after processing, the game lists messages before it has their contents.
+    private const int MessageLooks = 5;
+    private static readonly TimeSpan MessagePoll = TimeSpan.FromMilliseconds(300);
+
     public async Task<Inbox> GetInboxAsync(
         bool unreadOnly, int skip, int take, bool includeArticles, CancellationToken cancellationToken = default)
     {
@@ -27,9 +31,7 @@ internal sealed class InboxBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
         var paths = includeArticles ? [.. InboxConstants.MessageProperties, InboxConstants.Article] : InboxConstants.MessageProperties;
 
-        // A message without a sender (a news round-up) or a source (one not forwarded) leaves those out.
-        var messages = bridge.GetListAsync<BridgeInboxMessageDto>(
-            list.WithHumanAndTeam().Skip(skip).Take(take).Props(paths), cancellationToken, gapsExpected: true);
+        var messages = ReadMessagesAsync(list.WithHumanAndTeam().Skip(skip).Take(take).Props(paths), cancellationToken);
         var unread = bridge.GetRecordAsync<BridgeUnreadCountDto>(
             BridgeQuery.FromHuman().WithHumanAndTeam().Props([InboxConstants.UnreadCount]), cancellationToken);
 
@@ -43,6 +45,31 @@ internal sealed class InboxBridgeClient(GameBridge bridge, GameVocabulary vocabu
             Unread = (await unread).Values.Unread,
             Messages = page.Items.Select(message => message.Values).ToList().Adapt<List<InboxMessage>>()
         };
+    }
+
+    // A blank message mustn't pass for one: it could be a bid nobody then hears of.
+    private async Task<BridgeListDto<BridgeInboxMessageDto>> ReadMessagesAsync(BridgeQuery query, CancellationToken cancellationToken)
+    {
+        for (var look = 1; look <= MessageLooks; look++)
+        {
+            // A message without a sender (a news round-up) or a source (one not forwarded) leaves those out.
+            var page = await bridge.GetListAsync<BridgeInboxMessageDto>(query, cancellationToken, gapsExpected: true);
+
+            if (page.Items.All(message => message.Values is { Id: not null, Title: not null, Body: not null }))
+            {
+                return page;
+            }
+
+            // A text the game never gives is a gap; a message without its id or title isn't one yet.
+            if (look == MessageLooks && page.Items.All(message => message.Values is { Id: not null, Title: not null }))
+            {
+                return page;
+            }
+
+            await Task.Delay(MessagePoll, cancellationToken);
+        }
+
+        throw new GameUnavailableException("The game didn't send its messages in time (it may be busy processing); try again.");
     }
 
     public async Task<MessageAnswers?> GetAnswersAsync(int messageId, CancellationToken cancellationToken = default)

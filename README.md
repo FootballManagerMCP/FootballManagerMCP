@@ -94,7 +94,8 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | Database | `search_database` | The game's search box: any player, staff member, club, competition or nation in the world |
 | Inbox | `get_inbox` | Your messages, newest first, with forwarded press articles on request |
 | | `answer_message` | A message's answers, and sends the one you pick, as a click on it would (only after you've said yes, see [Safety](#safety)) |
-| Game | `get_status` | Whether the game and plugin are running, a save is open, your club, the in-game date, and whether the game is processing |
+| Game | `continue_game` | Presses Continue, a step at a time: opens your unread messages, or moves the game on and brings back what arrived. Stops at a message that needs an answer, and before a match (only after you've said yes, see [Safety](#safety)) |
+| | `get_status` | Whether the game and plugin are running, a save is open, your club, the in-game date, and whether the game is processing |
 
 Names and labels come in the game's display language. Settings and roles also come as the game's English keys
 (`CentreForward`, `MuchHigherTempo`), which is what `set_tactic` takes.
@@ -110,13 +111,13 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
 - **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`,
-  `change_match`) only check and describe the change unless they're called with `apply: true`. Their descriptions
-  tell the AI to ask you before applying.
-- **Answers to messages and changes to a match wait for your yes.** `answer_message` and `change_match` can't be
-  undone, so they don't trust the AI to have asked: before they send anything, your AI client asks you to confirm, and
-  nothing is sent without your yes. A client that can't ask (it doesn't support MCP elicitation) gets nothing sent.
+  `change_match`, `continue_game`) only check and describe the change unless they're called with `apply: true`. Their
+  descriptions tell the AI to ask you before applying.
+- **Answers to messages, changes to a match and Continue wait for your yes.** `answer_message`, `change_match` and
+  `continue_game` can't be undone, so they don't trust the AI to have asked: before they send anything, your AI client
+  asks you to confirm, and nothing is sent without your yes. A client that can't ask (it doesn't support MCP elicitation) gets nothing sent.
   You choose otherwise in the MCP server's configuration, where the AI can't change it: the environment variable
-  `MCPFM_WRITES` set to `auto` lets both through without asking (for an AI playing on its own), `off` refuses them
+  `MCPFM_WRITES` set to `auto` lets them through without asking (for an AI playing on its own), `off` refuses them
   all, and `ask` is the default. In Claude Code:
   `claude mcp add --scope user football-manager -e MCPFM_WRITES=auto -- dotnet run --project C:\Code\MCPFM\src\McpServer`.
 - **Scouting shows its cost first.** Scouting has no price up front: it costs travel and expenses as the scout works.
@@ -128,9 +129,9 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
   and mentality are refused unless your match is being played, and they never touch your tactic slots.
 - **Web pages can't change your game.** The plugin only takes a change as a POST with its own header, which a page
   open in your browser can't send to it. The API and Seq listen on this machine only.
-- **Your saves are left alone.** No tool saves the game, continues to the next day, or opens or closes a save. The
-  plugin has endpoints that can: `/continue` presses the Continue button, and `/load` and `/quit` open and quit one
-  save of your choice, a copy for an AI to experiment on alone (see [Configuration](#configuration)). None of them is
+- **Your saves are left alone.** No tool saves the game, or opens or closes a save. `continue_game` does move the save you
+  have open on in time: save first if you may want to go back. The plugin's `/load` and `/quit` endpoints open and quit
+  one save of your choice, a copy for an AI to experiment on alone (see [Configuration](#configuration)). Neither is
   exposed as a tool, and each needs `confirm=true`. `/load` also needs `supervised=true`: only run it with someone
   watching the game. On 27.0.1 it has opened the most recent save instead of the copy; `/session` then warns, and
   whoever watches quits or plays that save.
