@@ -10,6 +10,7 @@ using FootballManager.Api.Responses.Matches;
 using FootballManager.Api.Responses.Messages;
 using FootballManager.Api.Responses.Players;
 using FootballManager.Api.Responses.Scouting;
+using FootballManager.Api.Responses.SetPieces;
 using FootballManager.Api.Responses.Staff;
 using FootballManager.Api.Responses.Tactics;
 using FootballManager.Api.Responses.Tactics.Effectiveness;
@@ -25,6 +26,7 @@ using FootballManager.Domain.Matches.Editing;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
+using FootballManager.Domain.SetPieces;
 using FootballManager.Domain.Staff;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
@@ -99,6 +101,7 @@ public class MappingConfig
         RegisterFinances(config);
         RegisterStaff(config);
         RegisterPlayerProfile(config);
+        RegisterSetPieces(config);
 
         config.NewConfig<DatabaseSearch, DatabaseSearchResponse>()
             .Map(dest => dest.Count, src => src.Results.Count);
@@ -114,6 +117,25 @@ public class MappingConfig
 
         config.NewConfig<StaffMember, StaffMemberResponse>()
             .Map(dest => dest.CoachingAssignments, src => src.CoachingAssignments.Count > 0 ? src.CoachingAssignments : null);
+    }
+
+    // Empty lists are left out, keeping the answer short.
+    private static void RegisterSetPieces(TypeAdapterConfig config)
+    {
+        config.NewConfig<TeamSetPieces, TeamSetPiecesResponse>()
+            .Map(dest => dest.PenaltyTakers, src => src.PenaltyTakers.Count > 0 ? src.PenaltyTakers : null);
+
+        config.NewConfig<SetPieceRoutine, SetPieceRoutineResponse>()
+            .Map(dest => dest.Routines, src => src.Routines > 1 ? src.Routines : (int?)null);
+
+        config.NewConfig<SetPiecePlan, SetPiecePlanResponse>()
+            .Map(dest => dest.Jobs, src => src.Jobs.Count > 0 ? src.Jobs : null);
+
+        config.NewConfig<SetPieceAnswer, SetPieceAnswerResponse>()
+            .Map(dest => dest.IsRecommended, src => src.IsRecommended == true ? true : (bool?)null);
+
+        config.NewConfig<SetPiecesEdit, SetPiecesEditResponse>()
+            .Map(dest => dest.LeftToStaff, src => src.LeftToStaff.Count > 0 ? src.LeftToStaff : null);
     }
 
     private static void RegisterPlayerProfile(TypeAdapterConfig config)

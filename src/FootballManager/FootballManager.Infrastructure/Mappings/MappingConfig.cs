@@ -6,6 +6,7 @@ using FootballManager.Domain.Matches;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
+using FootballManager.Domain.SetPieces;
 using FootballManager.Domain.Staff;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
@@ -20,6 +21,7 @@ using FootballManager.Infrastructure.Dtos.Matches;
 using FootballManager.Infrastructure.Dtos.Messages;
 using FootballManager.Infrastructure.Dtos.Players;
 using FootballManager.Infrastructure.Dtos.Scouting;
+using FootballManager.Infrastructure.Dtos.SetPieces;
 using FootballManager.Infrastructure.Dtos.Staff;
 using FootballManager.Infrastructure.Dtos.Tactics;
 using FootballManager.Infrastructure.Dtos.Tactics.Editing;
@@ -48,6 +50,9 @@ public class MappingConfig
 
     /// <summary>The Mapster parameter giving the id of the native event that replies to a message (a long, 0 when unknown).</summary>
     public const string ReplyEventParameter = "replyEvent";
+
+    /// <summary>The Mapster parameter giving the squad's names by database index, for a set piece's players.</summary>
+    public const string PlayerNamesParameter = "playerNames";
 
     private const string UnknownAmount = "-";
 
@@ -128,6 +133,76 @@ public class MappingConfig
         RegisterPlayerProfile(config);
         RegisterFinances(config);
         RegisterStaff(config);
+        RegisterSetPieces(config);
+    }
+
+    // Player names need the squad's (PlayerNamesParameter): routines give their players as references.
+    private static void RegisterSetPieces(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeSetPiecesDto, TeamSetPieces>()
+            .Map(dest => dest.HaveBeenCreated, src => src.HaveBeenCreated == true)
+            .Map(dest => dest.RoutinesBy, src => Text(src.RoutinesBy))
+            .Map(dest => dest.PlayersBy, src => Text(src.PlayersBy))
+            .Map(dest => dest.TakersBy, src => Text(src.TakersBy))
+            .Map(dest => dest.PenaltyTakers, src => PenaltyTakers(src.PenaltyTakers))
+            .Ignore(dest => dest.Attacking, dest => dest.Defending);
+
+        config.NewConfig<BridgeRoutineDto, SetPieceRoutine>()
+            .Map(dest => dest.Routines, src => src.Count ?? 0)
+            .Map(dest => dest.Strategy, src => src.StrategyLabel == null ? null : Text(src.StrategyLabel.DisplayValue))
+            .Map(dest => dest.Delivery, src => DeliveryLabel(src))
+            .Map(dest => dest.Layout, src => src.UsesThrowInLayout == true ? Text(src.Preset) : null)
+            .Ignore(dest => dest.Type, dest => dest.Plans);
+
+        config.NewConfig<BridgeRoutineDto, SetPiecePlan>()
+            .Map(dest => dest.Taker, src => PlayerName(src.Taker))
+            .Map(dest => dest.Jobs, src => JobsOf(src))
+            .Ignore(dest => dest.Side!);
+
+        config.NewConfig<BridgeWizardAnswerDto, SetPieceAnswer>()
+            .Map(dest => dest.Question, src => SetPieceConstants.Answers[src.Id].Question)
+            .Map(dest => dest.Answer, src => SetPieceConstants.Answers[src.Id].Key)
+            .Map(dest => dest.IsRecommended, src => src.IsStaffPreference);
+    }
+
+    private static List<string> PenaltyTakers(List<BridgePenaltyTakerDto>? takers)
+    {
+        return (takers ?? []).OrderBy(taker => taker.Index).Select(taker => PlayerName(taker.Player)).OfType<string>().ToList();
+    }
+
+    // Only a routine that can be delivered one way or the other has options.
+    private static string? DeliveryLabel(BridgeRoutineDto routine)
+    {
+        return Text((routine.DeliveryOptions ?? [])
+            .Select(option => option.RowData ?? option)
+            .FirstOrDefault(option => option.PropertyValue == routine.Delivery)?.DisplayValue);
+    }
+
+    // Players with the same job together, in the routine's order. A place nobody fills has no player, and a throw-in's
+    // players have no job.
+    private static List<SetPieceJob> JobsOf(BridgeRoutineDto routine)
+    {
+        return (routine.InTheBox ?? []).Concat(routine.OutOfTheBox ?? [])
+            .SelectMany(category => category.Jobs ?? [])
+            .Select(entry => (Job: Text(entry.Job?.DisplayValue), Player: PlayerName(entry.Player)))
+            .Where(entry => entry.Job is not null && entry.Player is not null)
+            .GroupBy(entry => entry.Job!)
+            .Select(group => new SetPieceJob { Job = group.Key, Players = group.Select(entry => entry.Player!).ToList() })
+            .ToList();
+    }
+
+    // A player the squad doesn't list (one just gone) is named by the index, rather than left out.
+    private static string? PlayerName(BridgeReferenceDto? player)
+    {
+        if (player?.Index is not { } index)
+        {
+            return null;
+        }
+
+        return MapContext.Current?.Parameters.TryGetValue(PlayerNamesParameter, out var names) == true
+            && names is IReadOnlyDictionary<int, string> squad && squad.TryGetValue(index, out var name)
+                ? name
+                : $"#{index}";
     }
 
     private static void RegisterStaff(TypeAdapterConfig config)
