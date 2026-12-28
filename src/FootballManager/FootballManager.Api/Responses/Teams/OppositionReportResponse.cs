@@ -12,4 +12,5 @@ public class OppositionReportResponse
     public List<InjuredPlayerResponse> Injuries { get; set; } = [];
     public string? ReturnsNote { get; set; }
     public List<BannedPlayerResponse> Suspensions { get; set; } = [];
+    public List<BookingRiskResponse> BookingRisks { get; set; } = [];
 }

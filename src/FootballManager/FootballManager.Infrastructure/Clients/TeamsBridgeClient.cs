@@ -208,7 +208,8 @@ internal sealed class TeamsBridgeClient(
         };
     }
 
-    // The report and the injury list together, then each banned player's name through the ban.
+    // The report and the injury list together, then each banned player's name through the ban. The matches the bans point
+    // to are read one after the other, which keeps the load on the game low.
     public async Task<OppositionReport> GetOppositionReportAsync(int teamId, CancellationToken cancellationToken = default)
     {
         var (root, path, name) = await RequireAsync(teamId, cancellationToken);
@@ -222,10 +223,28 @@ internal sealed class TeamsBridgeClient(
 
         var report = (await reportRead).Values;
         var bans = report.Bans ?? [];
-        var banned = await Task.WhenAll(bans.Select((_, i) => bridge.GetRecordAsync<BridgeReportPlayerDto>(
-            From(root).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.Bans}", i)}.{PreparationConstants.BannedPlayer}")
-                .Props([GameConstants.UniqueId, GameConstants.Name]),
-            cancellationToken)));
+        var suspensions = new List<BannedPlayer>();
+
+        for (var i = 0; i < bans.Count; i++)
+        {
+            var item = TeamConstants.Item($"{path}.{PreparationConstants.Bans}", i);
+            var player = await ReadBanPlayerAsync(root, item, cancellationToken);
+            var match = await ReadBanMatchAsync(
+                root, $"{item}.{PreparationConstants.BanNextAvailable}", bans[i].ActiveBanNextAvailableFixture, teamId, cancellationToken);
+            suspensions.Add(OppositionReportMapping.Ban(bans[i], player, match));
+        }
+
+        var potentialBans = report.PotentialBans ?? [];
+        var risks = new List<BookingRisk>();
+
+        for (var i = 0; i < potentialBans.Count; i++)
+        {
+            var item = TeamConstants.Item($"{path}.{PreparationConstants.PotentialBans}", i);
+            var player = await ReadBanPlayerAsync(root, item, cancellationToken);
+            var match = await ReadBanMatchAsync(
+                root, $"{item}.{PreparationConstants.BanNextAtRisk}", potentialBans[i].PotentialBanNextFixtureAtRisk, teamId, cancellationToken);
+            risks.Add(OppositionReportMapping.Risk(potentialBans[i], player, match));
+        }
 
         return new OppositionReport
         {
@@ -238,8 +257,30 @@ internal sealed class TeamsBridgeClient(
             Weaknesses = OppositionReportMapping.Notes(report.Weaknesses),
             Injuries = (await injuredRead).Items.Select(item => OppositionReportMapping.Injured(item.Values)).ToList(),
             ReturnsNote = report.ReturnsNote,
-            Suspensions = bans.Select((ban, i) => OppositionReportMapping.Ban(ban, banned[i].Values)).ToList()
+            Suspensions = suspensions,
+            BookingRisks = risks
         };
+    }
+
+    private async Task<BridgeReportPlayerDto> ReadBanPlayerAsync(string root, string item, CancellationToken cancellationToken)
+    {
+        return (await bridge.GetRecordAsync<BridgeReportPlayerDto>(
+            From(root).Base($"{item}.{PreparationConstants.BannedPlayer}").Props([GameConstants.UniqueId, GameConstants.Name]),
+            cancellationToken)).Values;
+    }
+
+    // Read only when the ban points to a fixture: a base without a record can't be read.
+    private async Task<BanMatch?> ReadBanMatchAsync(
+        string root, string fixturePath, BridgeReferenceDto? fixture, int teamId, CancellationToken cancellationToken)
+    {
+        if (fixture?.Type != PreparationConstants.FixtureReference)
+        {
+            return null;
+        }
+
+        var match = await bridge.GetRecordAsync<BridgeFixtureDto>(
+            From(root).Base(fixturePath).Props(PreparationConstants.BanMatchPaths), cancellationToken);
+        return OppositionReportMapping.Match(match.Values, teamId);
     }
 
     public async Task<ExpectedTactics> GetExpectedTacticsAsync(int teamId, CancellationToken cancellationToken = default)

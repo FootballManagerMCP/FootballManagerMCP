@@ -7,4 +7,5 @@ public class BannedPlayerResponse
     public string? Reason { get; set; }
     public int? MatchesRemaining { get; set; }
     public string? Scope { get; set; }
+    public BanMatchResponse? NextAvailable { get; set; }
 }

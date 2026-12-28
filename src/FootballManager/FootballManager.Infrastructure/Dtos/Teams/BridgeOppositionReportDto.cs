@@ -30,4 +30,7 @@ internal sealed class BridgeOppositionReportDto
 
     [JsonPropertyName(PreparationConstants.Bans)]
     public List<BridgeBanDto>? Bans { get; set; }
+
+    [JsonPropertyName(PreparationConstants.PotentialBans)]
+    public List<BridgePotentialBanDto>? PotentialBans { get; set; }
 }

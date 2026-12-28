@@ -103,7 +103,11 @@ public static class TeamsTools
                  "who wrote it, the game's assessment of the next meeting with the user's team, the key player, the " +
                  "strengths and weaknesses (each a topic and the scout's sentence), the injured players with their " +
                  "injury and expected return, the game's line on who is due back, and the banned players with the " +
-                 "reason, matches left and which competitions the ban covers. Strengths and weaknesses come from the " +
+                 "reason, matches left, which competitions the ban covers and nextAvailable, the first match of that scope " +
+                 "he can play after it. Matches outside the scope are not counted: 'English' leaves out the League Cup, " +
+                 "which counts its own cards, so a player banned there can still be free for a cup tie in between. " +
+                 "bookingRisks lists the players close to a ban for yellow cards: cards, threshold and the next match " +
+                 "where a booking counts. Works for the user's own team too. Strengths and weaknesses come from the " +
                  "user's scouting: they are empty for a team the scouts haven't reported on (scout_team can fix that). " +
                  "Works for any team get_team can find. Fails with a 503 when the game isn't running.")]
     public static async Task<string> GetOppositionReport(
