@@ -416,7 +416,7 @@ public class MappingConfig
             .Map(dest => dest.CareerLeagueGoals, src => CountOrNull(src.CareerLeagueGoals))
             .Map(dest => dest.IsInjured, src => src.IsInjured ?? false)
             .Map(dest => dest.AverageRating, src => src.AverageRating > 0 ? (double?)Math.Round(src.AverageRating.Value, 2) : null)
-            .Map(dest => dest.Injury, src => ProfileInjury(src))
+            .Map(dest => dest.Injury, src => ProfileInjury(src, config))
             .Map(dest => dest.LoanStatus, src => src.LoanStatus == null || src.LoanStatus.TransferStatusDescription == null
                 ? null
                 : Text(src.LoanStatus.TransferStatusDescription.Text))
@@ -481,14 +481,14 @@ public class MappingConfig
         };
     }
 
-    private static PlayerInjury? ProfileInjury(BridgePlayerProfileDto src)
+    private static PlayerInjury? ProfileInjury(BridgePlayerProfileDto src, TypeAdapterConfig config)
     {
         if (src.CurrentInjury?.IsActive != true)
         {
             return null;
         }
 
-        var injury = src.CurrentInjury.Adapt<PlayerInjury>();
+        var injury = src.CurrentInjury.Adapt<PlayerInjury>(config);
         injury.IsRecurring = src.CurrentInjuryIsRecurring;
         return injury;
     }
