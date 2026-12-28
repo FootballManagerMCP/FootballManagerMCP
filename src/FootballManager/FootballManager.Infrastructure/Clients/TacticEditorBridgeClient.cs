@@ -24,9 +24,9 @@ internal sealed class TacticEditorBridgeClient(
     private const int SlotCount = 3;
     private const int LineupSize = 11;
 
-    // A slot switch shows a few frames after its event.
-    private static readonly TimeSpan SwitchTimeout = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan SwitchPoll = TimeSpan.FromMilliseconds(250);
+    // A slot switch, or a step of the tactic creator, shows a few frames after its event.
+    private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan EventPoll = TimeSpan.FromMilliseconds(250);
 
     private Task<BridgeListDto<BridgeRoleFitPlayerDto>>? _squad;
 
@@ -96,14 +96,13 @@ internal sealed class TacticEditorBridgeClient(
 
         var names = await keys;
         var current = await settings;
-        bool?[] valid = [current.Slot1Valid, current.Slot2Valid, current.Slot3Valid];
         var inPossession = (await withBall).Items;
         var outOfPossession = (await withoutBall).Items;
 
         return new EditableTactic
         {
             ActiveSlot = (current.CurrentSlot ?? 0) + 1,
-            Slots = Enumerable.Range(1, SlotCount).Where(slot => valid[slot - 1] == true).ToList(),
+            Slots = Enumerable.Range(1, SlotCount).Where(slot => HoldsTactic(current, slot)).ToList(),
             Style = Key(names.Styles, Unwrap(current.Style)?.PropertyValue),
             Mentality = Key(names.Mentalities, current.Mentality),
             Formation = new ByPhase<string>
@@ -180,18 +179,97 @@ internal sealed class TacticEditorBridgeClient(
                 "/native", ("event", TacticConstants.SwitchSlotEvent), ("field", $"Data:{slot - 1}"), ("template", "none")),
             cancellationToken);
 
-        var deadline = DateTime.UtcNow + SwitchTimeout;
+        await WaitUntilAsync(tactic => tactic.CurrentSlot == slot - 1, $"The game didn't switch to slot {slot}.", cancellationToken);
+    }
 
-        while ((await bridge.GetRecordAsync<BridgeTacticSettingsDto>(
-                   OnTactic().Props([TacticConstants.CurrentSlot]), cancellationToken)).Values.CurrentSlot != slot - 1)
+    // The creator's screen needn't be open: each choice is its binding, and each step its button's event.
+    public async Task CreateTacticAsync(int slot, string style, ByPhase<string> formation, CancellationToken cancellationToken = default)
+    {
+        var names = await vocabulary.KeysAsync(cancellationToken);
+        var styleId = IdOf(names.Styles, style, "style");
+        var withBall = IdOf(names.Formations, formation.InPossession ?? string.Empty, "formation");
+        var withoutBall = IdOf(names.Formations, formation.OutOfPossession ?? string.Empty, "formation");
+
+        await RewindCreatorAsync(cancellationToken);
+
+        await ChooseAsync(OnTacticForWrite(), TacticConstants.CreatorStyle, styleId, style, cancellationToken);
+        await StepCreatorAsync(TacticConstants.CreatorNextEvent, toStage: 1, cancellationToken);
+
+        await ChooseAsync(OnTacticForWrite().Context(TacticConstants.InPossession, true),
+            TacticConstants.CreatorFormation, withBall, formation.InPossession, cancellationToken);
+        await StepCreatorAsync(TacticConstants.CreatorNextEvent, toStage: 2, cancellationToken);
+
+        await ChooseAsync(OnTacticForWrite().Context(TacticConstants.InPossession, false),
+            TacticConstants.CreatorFormation, withoutBall, formation.OutOfPossession, cancellationToken);
+        await SendCreatorEventAsync(TacticConstants.CreatorConfirmEvent, cancellationToken);
+
+        await WaitUntilAsync(
+            tactic => tactic.CurrentSlot == slot - 1 && HoldsTactic(tactic, slot), $"The game didn't create a tactic in slot {slot}.",
+            cancellationToken);
+    }
+
+    // A creator left halfway, by the user or by an attempt that failed, goes back to its first step.
+    private async Task RewindCreatorAsync(CancellationToken cancellationToken)
+    {
+        while (await CreatorAsync(cancellationToken) is { CreatorStage: > 0 and var stage })
+        {
+            await StepCreatorAsync(TacticConstants.CreatorBackEvent, stage - 1, cancellationToken);
+        }
+    }
+
+    private async Task ChooseAsync(BridgeQuery target, string path, long id, string? key, CancellationToken cancellationToken)
+    {
+        var result = await SetAsync(target, path, Format(id), cancellationToken);
+
+        if (ValueOf(result.After) != (ulong)id)
+        {
+            throw new GameRejectedException($"The game's tactic creator didn't take '{key}'.");
+        }
+    }
+
+    private async Task StepCreatorAsync(string buttonEvent, int toStage, CancellationToken cancellationToken)
+    {
+        await SendCreatorEventAsync(buttonEvent, cancellationToken);
+        await WaitUntilAsync(
+            tactic => tactic.CreatorStage == toStage, $"The game's tactic creator didn't move to its step {toStage + 1}.", cancellationToken);
+    }
+
+    private Task SendCreatorEventAsync(string buttonEvent, CancellationToken cancellationToken)
+    {
+        return bridge.WriteAsync<JsonElement>(
+            OnTacticForWrite().ToWrite("/native", ("event", buttonEvent), ("data", "null"), ("template", "none")), cancellationToken);
+    }
+
+    private async Task WaitUntilAsync(Func<BridgeTacticSettingsDto, bool> done, string failure, CancellationToken cancellationToken)
+    {
+        var deadline = DateTime.UtcNow + EventTimeout;
+
+        while (!done(await CreatorAsync(cancellationToken)))
         {
             if (DateTime.UtcNow > deadline)
             {
-                throw new GameRejectedException($"The game didn't switch to slot {slot}.");
+                throw new GameRejectedException(failure);
             }
 
-            await Task.Delay(SwitchPoll, cancellationToken);
+            await Task.Delay(EventPoll, cancellationToken);
         }
+    }
+
+    // The slots, and where the tactic creator stands.
+    private Task<BridgeTacticSettingsDto> CreatorAsync(CancellationToken cancellationToken)
+    {
+        return ValuesAsync<BridgeTacticSettingsDto>(
+            OnTactic().Props([
+                TacticConstants.CurrentSlot, TacticConstants.Slot1Valid, TacticConstants.Slot2Valid, TacticConstants.Slot3Valid,
+                TacticConstants.CreatorStage
+            ]),
+            cancellationToken);
+    }
+
+    private static bool HoldsTactic(BridgeTacticSettingsDto tactic, int slot)
+    {
+        bool?[] valid = [tactic.Slot1Valid, tactic.Slot2Valid, tactic.Slot3Valid];
+        return valid[slot - 1] == true;
     }
 
     public async Task<WriteOutcome> SetStyleAsync(string style, CancellationToken cancellationToken = default)

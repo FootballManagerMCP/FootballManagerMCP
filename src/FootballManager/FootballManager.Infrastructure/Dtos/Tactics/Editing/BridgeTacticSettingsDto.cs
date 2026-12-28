@@ -30,4 +30,8 @@ internal sealed class BridgeTacticSettingsDto
 
     [JsonPropertyName(TacticConstants.MentalityOptions)]
     public List<BridgeOptionDto>? MentalityOptions { get; set; }
+
+    /// <summary>The step the game's tactic creator stands at, 0 to 2; 0 when it isn't in use.</summary>
+    [JsonPropertyName(TacticConstants.CreatorStage)]
+    public int? CreatorStage { get; set; }
 }

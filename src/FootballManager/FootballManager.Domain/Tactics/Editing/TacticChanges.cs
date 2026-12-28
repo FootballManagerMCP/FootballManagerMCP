@@ -6,7 +6,10 @@ namespace FootballManager.Domain.Tactics.Editing;
 /// </summary>
 public class TacticChanges
 {
-    /// <summary>The slot to write, 1 to 3. Writing makes it the slot the team plays.</summary>
+    /// <summary>
+    /// The slot to write, 1 to 3. Writing makes it the slot the team plays. The first empty one gets a new tactic, which
+    /// needs a style and both formations.
+    /// </summary>
     public int Slot { get; set; }
 
     public string? Style { get; set; }

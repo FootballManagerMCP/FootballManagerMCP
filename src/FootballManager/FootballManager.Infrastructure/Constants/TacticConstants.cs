@@ -141,6 +141,16 @@ internal static class TacticConstants
     // Native event switching the active slot; its data is the slot, 0 to 2.
     public const string SwitchSlotEvent = "EventFmxSetTacticSlot";
 
+    // The game's tactic creator, the only way to a tactic in an empty slot: a style, the formation with the ball, then
+    // the one without it (context InPossession), a stage each (0 to 2). Its buttons' native events carry no data. The new
+    // tactic goes to the first empty slot and becomes the active one.
+    public const string CreatorStage = "TacticCreatorCurrentStage";
+    public const string CreatorStyle = "TacticCreatorTacticalStyle";
+    public const string CreatorFormation = "TacticCreatorContextFormation";
+    public const string CreatorNextEvent = "EventFmxTacticCreatorIncrementStage";
+    public const string CreatorBackEvent = "EventFmxTacticCreatorDecrementStage";
+    public const string CreatorConfirmEvent = "EventFmxConfirmedCreateNewTactic";
+
     // The game's enums naming what the tactic holds as numbers (the plugin's /enums). Role values are the masks
     // lineup slots hold; the duty flags and "no role" aren't roles.
     public const string StylesEnum = "FM.UI.TacticalStyles";

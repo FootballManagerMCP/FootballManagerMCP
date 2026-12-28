@@ -74,8 +74,8 @@ public class TacticsController(ITacticsService tacticsService, ITacticEditingSer
     }
 
     /// <summary>
-    /// Changes a tactic slot: checks the changes and plans the game's steps, and with <paramref name="apply"/> writes
-    /// them, the slot becoming the one the team plays.
+    /// Changes a tactic slot, or creates its tactic when it's empty: checks the changes and plans the game's steps, and
+    /// with <paramref name="apply"/> writes them, the slot becoming the one the team plays.
     /// </summary>
     /// <param name="request">What to change, by key; anything left out stays as it is.</param>
     /// <param name="apply">False (the default) changes nothing in the game; true writes, once the user has agreed.</param>
