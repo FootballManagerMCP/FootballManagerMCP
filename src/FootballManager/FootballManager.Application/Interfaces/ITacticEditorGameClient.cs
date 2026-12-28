@@ -26,6 +26,12 @@ public interface ITacticEditorGameClient
     /// <summary>Makes <paramref name="slot"/> (1 to 3) the tactic the team plays.</summary>
     Task SwitchSlotAsync(int slot, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Creates a tactic in <paramref name="slot"/>, which must be the first empty one (the game chooses it), from a style
+    /// and both phases' formations. It becomes the tactic the team plays.
+    /// </summary>
+    Task CreateTacticAsync(int slot, string style, ByPhase<string> formation, CancellationToken cancellationToken = default);
+
     Task<WriteOutcome> SetStyleAsync(string style, CancellationToken cancellationToken = default);
 
     Task<WriteOutcome> SetMentalityAsync(string mentality, CancellationToken cancellationToken = default);

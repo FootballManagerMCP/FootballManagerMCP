@@ -108,9 +108,12 @@ public static class TacticsTools
     [McpServerTool(Name = "set_tactic")]
     [Description("Create or change a tactic in one of the user's three tactic slots in the running game, by key (see " +
                  "get_tactic_options, get_role_fit, get_tactics and get_squad). Anything left out stays as it is. " +
+                 "An empty slot gets a new tactic, as from the game's tactic creator, also when the team has none yet: " +
+                 "give a style and the formation of both phases, and the first empty slot. The game picks nobody for " +
+                 "a team without an eleven, so give the lineup and the bench too. " +
                  "By default this is a dry run: it checks every key and returns the planned steps without changing " +
                  "anything. Show the user the plan, and only call again with apply=true once they have agreed. " +
-                 "The game applies changes in its own order: switching to the slot, style, mentality, team " +
+                 "The game applies changes in its own order: switching to the slot (or creating its tactic), style, mentality, team " +
                  "instructions, formations, then the lineup (picks, position moves, roles, player instructions), then the " +
                  "bench (substitutes); the " +
                  "first failed step stops the rest, and the answer reports each step as Done, Failed or Skipped, and " +
@@ -125,8 +128,8 @@ public static class TacticsTools
                  "planned at apply time. Refused while a match is being played.")]
     public static async Task<string> SetTactic(
         IHttpClientFactory httpFactory,
-        [Description("The slot to write, 1 to 3. Use slot 2 unless the user asked for another; if slot 2 holds no " +
-                     "tactic or the user keeps one of their own there, ask the user which slot to use.")]
+        [Description("The slot to write, 1 to 3. Use slot 2 unless the user asked for another; if the user keeps a " +
+                     "tactic of their own there, ask which slot to use. A new tactic goes to the first empty slot.")]
         int slot,
         [Description("Tactical style key, e.g. BlankSlate or Gegenpress. Changing it resets the mentality and team " +
                      "instructions to the style's own, before the ones given here are set.")]

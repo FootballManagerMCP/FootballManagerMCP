@@ -135,8 +135,10 @@ tools unprompted once the report is delivered.
 
 When the user asks for a tactic to be built or changed in the game:
 
-1. **Pick the slot.** Use slot 2 unless the user names another. If slot 2 holds no tactic, or one the user keeps for
-   themselves, ask which slot to use. Writing a slot makes it the one the team plays, and it stays active.
+1. **Pick the slot.** Use slot 2 unless the user names another. If the user keeps a tactic of their own there, ask
+   which slot to use. Writing a slot makes it the one the team plays, and it stays active. An empty slot gets a new
+   tactic: it has to be the first empty one, and needs a style and the formation of both phases. A team that has never
+   had a tactic has no eleven either: give the full lineup and the bench.
 2. **Scout the opponent first** with `get_team` when the tactic is for a match. Read how they play at the venue in
    question (`homeStyle` or `awayStyle`):
    - Their possession and PPDA say whether they'll sit off or press. A low block calls for patience and width; a high

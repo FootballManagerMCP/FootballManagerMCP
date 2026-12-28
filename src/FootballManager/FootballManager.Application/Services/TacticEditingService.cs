@@ -15,7 +15,8 @@ public interface ITacticEditingService
     Task<Result<TacticEdit>> SetTacticAsync(TacticChanges changes, bool apply, CancellationToken cancellationToken = default);
 }
 
-// Edits a tactic slot the way a user would in the game, in the game's order: switch to the slot, then style (which
+// Edits a tactic slot the way a user would in the game, in the game's order: switch to the slot, or create its tactic
+// when it's empty (from a style and both formations, as the game's tactic creator asks for), then style (which
 // resets the mentality and team instructions), mentality, team instructions, formations (which redo the lineup), and
 // last the lineup: picks, position moves, roles, player instructions. Each stage plans from what the game holds after
 // the one before, so a dry run can only plan what it can see. The first failed write stops the edit.
@@ -108,7 +109,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
         }
         else if (!tactic.Slots.Contains(changes.Slot))
         {
-            Add("slot", $"Slot {changes.Slot} holds no tactic; create one there in the game first.");
+            ValidateNewTactic(changes, tactic, Add);
         }
 
         Check("style", changes.Style, options.Styles);
@@ -139,6 +140,29 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
         return errors;
     }
 
+    // The game's tactic creator needs a style and both formations, and puts the tactic in the first empty slot.
+    private static void ValidateNewTactic(TacticChanges changes, EditableTactic tactic, Action<string, string> add)
+    {
+        var firstEmpty = Enumerable.Range(1, SlotCount).First(slot => !tactic.Slots.Contains(slot));
+
+        if (changes.Slot != firstEmpty)
+        {
+            add("slot", $"Slot {changes.Slot} holds no tactic, and the game creates a new one in the first empty slot: use slot {firstEmpty}.");
+            return;
+        }
+
+        if (changes.Style is null)
+        {
+            add("style", $"Slot {changes.Slot} holds no tactic: give the style to create one with (BlankSlate starts from nothing).");
+        }
+
+        foreach (var inPossession in Phases.Where(phase => changes.Formation?.For(phase) is null))
+        {
+            add($"formation.{PhaseProperty(inPossession)}",
+                $"Slot {changes.Slot} holds no tactic: give the formation {PhaseName(inPossession)} to create one with.");
+        }
+    }
+
     private static void ValidateBench(TacticChanges changes, EditableTactic tactic, Action<string, string> add)
     {
         if (changes.Bench is not { } bench)
@@ -146,7 +170,8 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             return;
         }
 
-        if (bench.Count > tactic.Bench.Count)
+        // Before the team's first tactic the game lists no places: the bench is checked once the tactic is there.
+        if (bench.Count > tactic.Bench.Count && tactic.Slots.Count > 0)
         {
             add("bench", $"The bench has {tactic.Bench.Count} places, not {bench.Count}.");
         }
@@ -379,7 +404,22 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             var settingsUnseen = false;
             var lineupUnseen = false;
 
-            if (changes.Slot != tactic.ActiveSlot)
+            var creating = !tactic.Slots.Contains(changes.Slot);
+
+            if (creating)
+            {
+                await CreateAsync(changes);
+
+                // Without the tactic there's nothing for the rest to go into.
+                if (Stopped)
+                {
+                    return;
+                }
+
+                tactic = await RefreshAsync(tactic);
+                settingsUnseen = lineupUnseen = !Apply;
+            }
+            else if (changes.Slot != tactic.ActiveSlot)
             {
                 await WriteAsync(Step("Switch slot", null, $"slot {tactic.ActiveSlot}", $"slot {changes.Slot}"), async () =>
                 {
@@ -397,7 +437,8 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             // one; only what a dry run can see can be found unchanged.
             bool Holds(string? current, string asked) => !settingsUnseen && current == asked;
 
-            if (changes.Style is { } style)
+            // A new tactic is created with its style and formations.
+            if (!creating && changes.Style is { } style)
             {
                 if (Holds(tactic.Style, style))
                 {
@@ -446,7 +487,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
             var formationChanged = false;
 
-            foreach (var inPossession in Phases)
+            foreach (var inPossession in creating ? [] : Phases)
             {
                 var current = tactic.Formation.For(inPossession);
 
@@ -488,9 +529,29 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             {
                 await LineupAsync(changes.Lineup, tactic);
             }
+            else if (tactic.Lineup.Count > 0 && tactic.Lineup.All(slot => slot.PlayerId is null))
+            {
+                edit.Notes.Add($"The starting eleven is empty: name all {LineupSize} with lineup, each with a position in both phases.");
+            }
 
             // Picks into the eleven can move players between it and the bench: the bench is read again after them.
             await BenchAsync(changes.Bench, await RefreshAsync(tactic), lineupUnseen, picksPlanned: !Apply && changes.Lineup.Count > 0);
+        }
+
+        private async Task CreateAsync(TacticChanges changes)
+        {
+            var (style, formation) = (changes.Style!, changes.Formation!);
+
+            await WriteAsync(
+                Step("Create tactic", $"slot {changes.Slot}", null, $"{style}, {formation.InPossession} / {formation.OutOfPossession}"),
+                async () =>
+                {
+                    await game.CreateTacticAsync(changes.Slot, style, formation, cancellationToken);
+                    return null;
+                });
+
+            edit.Notes.Add($"Slot {changes.Slot} was empty: its new tactic becomes the one the team plays, and stays so. It " +
+                           "takes the style's own mentality and team instructions; the ones given here are set after it.");
         }
 
         // Fills the bench's places in order. A pick of a player from elsewhere in the matchday squad swaps him with the
@@ -516,6 +577,12 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                     Status = EditStepStatus.Planned,
                     Detail = "Planned once the lineup is in place."
                 });
+                return;
+            }
+
+            if (bench.Count > tactic.Bench.Count)
+            {
+                Fail(Step("Bench", null, null, $"{bench.Count} players"), $"The bench has {tactic.Bench.Count} places, not {bench.Count}.");
                 return;
             }
 
