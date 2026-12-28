@@ -10,4 +10,10 @@ public interface IMatchesGameClient
 
     /// <summary>Returns the user's match on <paramref name="date"/> in depth, or null if there's none that day.</summary>
     Task<MatchDetail?> GetMatchAsync(DateOnly date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the Data Hub charts of the user's match on <paramref name="date"/>, or null if there's none that day: both
+    /// teams' or, with <paramref name="playerId"/>, that player's heat map (null when the game has none).
+    /// </summary>
+    Task<MatchCharts?> GetMatchChartsAsync(DateOnly date, int? playerId = null, CancellationToken cancellationToken = default);
 }

@@ -75,6 +75,38 @@ public static class MatchesTools
         return await response.ReadContentOrError();
     }
 
+    [McpServerTool(Name = "get_match_charts")]
+    [Description("Get where one of the user's matches was played on the pitch, from the game's Data Hub charts, for both " +
+                 "teams ('team' is the user's). 'actionZones': each team's possession in its own defensive, middle and " +
+                 "final third, in percent of both teams' possession together, so the six add up to about 100 (a team's " +
+                 "three don't add up to its possession figure in get_match). 'players': the eleven who played the most " +
+                 "minutes together, with their average position overall, in and out of possession, the passes they made " +
+                 "to and received from each other, and their pass completion in percent. 'passLinks': the passing links " +
+                 "between those players by squad number, from passer to receiver, strongest first; strength runs from 0 " +
+                 "(the weakest link the game draws) to 100 (the team's strongest) and isn't a number of passes, so don't " +
+                 "compare it between teams or matches; a pair not listed hardly combined. Coordinates are in percent of " +
+                 "the pitch and each team attacks towards y 100: x 0 is its left touchline and 100 its right, y 0 its own " +
+                 "goal line. To put both teams on one pitch, turn one round (100 - x, 100 - y). With playerId (from " +
+                 "'players', either team, or a substitute's id) it returns that player's heat map instead: overall, in " +
+                 "and out of possession, each a grid of 10 rows from the opponent's goal down to his own and 5 columns " +
+                 "from his left to his right, every cell its share of the map in percent. The game keeps positions, pass " +
+                 "maps and heat maps for the last five matches only: older ones return just the action zones, and a heat " +
+                 "map gives a 404, as it does for a player who didn't play. An upcoming match returns just its summary. " +
+                 "Fails with a 503 when the game isn't running or no save is loaded.")]
+    public static async Task<string> GetMatchCharts(
+        IHttpClientFactory httpFactory,
+        [Description("The match date as yyyy-MM-dd, as get_matches lists it.")]
+        string date,
+        [Description("A player's id, to get his heat map instead of the teams' charts.")]
+        int? playerId = null)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var player = playerId is null ? string.Empty : $"?playerId={playerId}";
+
+        var response = await http.GetAsync($"/api/v1/matches/{Uri.EscapeDataString(date)}/charts{player}");
+        return await response.ReadContentOrError();
+    }
+
     [McpServerTool(Name = "get_live_match")]
     [Description("Get the user's match while it's being played, read live from the game, from the user's side: date, " +
                  "competition, venue, opponent, the period (the game's key: FirstHalf, SecondHalf, ...) and the match " +
