@@ -19,7 +19,8 @@ public static class TacticsTools
                  "available at that position, and the player instructions the slot holds in that phase (each group " +
                  "set to an option; 'locked' when the role or position sets it, so only a role change changes it; " +
                  "absent when the game can't list them yet, until its tactics screen has been opened). Effectiveness " +
-                 "scores are 0-100; role ratings are 0-20 (the game's stars, " +
+                 "scores are 0-100; complexity's oppositionInstructions counts only the instructions set for individual " +
+                 "opponents, not those set per position, so 0 doesn't mean none are set; role ratings are 0-20 (the game's stars, " +
                  "20 = five stars). Inactive slots are rated with the current eleven moved into that tactic by slot " +
                  "index, which is what switching would do, so a player can look misplaced there. Positions use FM's " +
                  "English codes with L/R for the side of a central line (DCL, MCR). Settings and roles come with keys " +
