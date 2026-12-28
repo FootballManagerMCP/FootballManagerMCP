@@ -5,7 +5,10 @@ namespace FootballManager.Api.Responses.Scouting;
 public class ScoutedPlayerListResponse
 {
     public ScoutingSource Source { get; set; }
+
+    /// <summary>The game's display name for the shortlist that was read.</summary>
     public string? Shortlist { get; set; }
+
     public RecruitmentFocusResponse? Focus { get; set; }
     public FocusPool? Pool { get; set; }
 

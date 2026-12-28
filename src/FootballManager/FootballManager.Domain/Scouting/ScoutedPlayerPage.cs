@@ -5,6 +5,9 @@ public class ScoutedPlayerPage
 {
     public List<ScoutedPlayer> Players { get; set; } = [];
 
+    /// <summary>The game's display name for the shortlist that was read.</summary>
+    public string? Shortlist { get; set; }
+
     /// <summary>The list's size; more than <see cref="Players"/> when only its first players were read.</summary>
     public int Total { get; set; }
 

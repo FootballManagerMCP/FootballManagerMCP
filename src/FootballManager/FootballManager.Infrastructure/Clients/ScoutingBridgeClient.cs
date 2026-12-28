@@ -225,23 +225,34 @@ internal sealed class ScoutingBridgeClient(
         CancellationToken cancellationToken = default,
         string? shortlist = null)
     {
-        if (source != ScoutingSource.Shortlist || shortlist is null)
+        if (source != ScoutingSource.Shortlist)
         {
             return await GetCurrentPlayersAsync(source, focusId, pool, attributes, includeAbility, includeReport, take, cancellationToken);
         }
 
         var state = await ShortlistStateAsync(cancellationToken);
-        var target = FindShortlist(state, shortlist);
-        var previous = PreviousShortlist(state, target);
+        var target = shortlist is null ? state.Selected : FindShortlist(state, shortlist);
+        var previous = target is null ? null : PreviousShortlist(state, target);
 
         try
         {
-            if (previous is not null)
+            if (previous is not null && target is not null)
             {
                 await SelectShortlistAsync(target, cancellationToken);
             }
 
-            return await GetCurrentPlayersAsync(source, focusId, pool, attributes, includeAbility, includeReport, take, cancellationToken);
+            var page = await GetCurrentPlayersAsync(source, focusId, pool, attributes, includeAbility, includeReport, take, cancellationToken);
+            var selected = (await ShortlistStateAsync(cancellationToken)).Selected;
+
+            // The player table is read separately from the dropdown. If the selection changed, the page can't be
+            // attributed to either shortlist with confidence.
+            if (selected?.Index != target?.Index || selected?.DisplayString != target?.DisplayString)
+            {
+                throw new GameRejectedException("The selected shortlist changed while its players were being read. Try again.");
+            }
+
+            page.Shortlist = selected?.DisplayString;
+            return page;
         }
         finally
         {

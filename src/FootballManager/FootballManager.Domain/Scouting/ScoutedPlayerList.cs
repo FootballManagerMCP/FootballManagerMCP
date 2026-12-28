@@ -5,7 +5,7 @@ public class ScoutedPlayerList
 {
     public ScoutingSource Source { get; set; }
 
-    /// <summary>The shortlist's display name, when the caller supplied one.</summary>
+    /// <summary>The game's display name for the shortlist that was read.</summary>
     public string? Shortlist { get; set; }
 
     /// <summary>The focus the players come from, when <see cref="Source"/> is a focus.</summary>

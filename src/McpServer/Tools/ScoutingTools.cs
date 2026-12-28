@@ -11,8 +11,8 @@ public static class ScoutingTools
     [Description("Get the user's player recruitment set-up from their running Football Manager 27 save, read live from " +
                  "the game: how many players the scouting centre recommends (and how many highly), reports still being " +
                  "written, how many players the shortlists hold and how many the club's scouting knows; the user's " +
-                 "shortlists (name, size, the default one, the one the shortlist screen shows, which get_scouted_players " +
-                 "reads); the season's scouting budget " +
+                 "shortlists (name, size, the default one, the one the shortlist screen shows). Use these names with " +
+                 "get_scouted_players to read a specific shortlist; the season's scouting budget " +
                  "with what's been spent this season and this month, what's left and the share spent (in pounds " +
                  "sterling for raw numeric fields, with display fields in the game's configured currency when available); " +
                  "the club's scouts with " +
@@ -79,9 +79,9 @@ public static class ScoutingTools
         [Description("At most this many players (1-200). The search reads its first 50 by default (about a second " +
                      "per 30 players); the other lists are short and come whole unless this is set.")]
         int? limit = null,
-        [Description("With source 'shortlist', the list's name, as shown by get_scouting. The previous dropdown " +
-                     "selection is restored after reading. Omit to read the selected list. Switching lists requires " +
-                     "being outside a match.")]
+        [Description("With source 'shortlist', the list's name, as shown by get_scouting. Omit to read the selected " +
+                     "list. The result names the list that was read, and the previous dropdown selection is restored " +
+                     "after a switch. Switching lists requires being outside a match.")]
         string? shortlist = null)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");

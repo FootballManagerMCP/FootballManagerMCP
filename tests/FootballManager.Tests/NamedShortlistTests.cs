@@ -26,21 +26,21 @@ public class NamedShortlistTests
     }
 
     [Theory]
-    [InlineData("Defense", "Defense")]
-    [InlineData(" lateraux ", "Latéraux")]
-    [InlineData(null, null)]
-    public async Task Read_passes_the_canonical_name_or_keeps_the_current_selection(string? name, string? expected)
+    [InlineData("Defense", "Defense", "Defense")]
+    [InlineData(" lateraux ", "Latéraux", "Latéraux")]
+    [InlineData(null, null, "(Par défaut)")]
+    public async Task Read_reports_which_shortlist_the_game_returned(string? name, string? requested, string actual)
     {
         _game.GetPlayersAsync(ScoutingSource.Shortlist, null, FocusPool.Recommended,
-                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, null, default, expected)
-            .Returns(new ScoutedPlayerPage());
+                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, null, default, requested)
+            .Returns(new ScoutedPlayerPage { Shortlist = actual });
 
         var result = await _scouting.GetPlayersAsync(ScoutingSource.Shortlist, shortlist: name);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(expected, result.Value.Shortlist);
+        Assert.Equal(actual, result.Value.Shortlist);
         await _game.Received(1).GetPlayersAsync(ScoutingSource.Shortlist, null, FocusPool.Recommended,
-            Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, null, default, expected);
+            Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, null, default, requested);
     }
 
     [Fact]
