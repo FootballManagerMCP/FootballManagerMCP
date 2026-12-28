@@ -20,6 +20,9 @@ internal static class TeamInstructionCatalog
         ["DefensiveLineMuchHigher"] = "MuchHigherDefensiveLine",
         ["LineOfEngagementHigh"] = "LineOfEngagementHigher",
 
+        // The registry has a CrossingNone too, but this is the one a style's reset and the match's quick changes set.
+        ["CrossingNone"] = "CrossingStyleNone",
+
         // A tactic holding WasteTime shows "Normal" on screen; the other two follow.
         ["WasteTimeLessOften"] = "TimeWastingNone",
         ["WasteTimeStandard"] = "WasteTime",

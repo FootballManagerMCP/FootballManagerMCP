@@ -10,6 +10,7 @@ using FootballManager.Infrastructure.Dtos.Tactics;
 using FootballManager.Infrastructure.Dtos.Tactics.Editing;
 using FootballManager.Infrastructure.Mappings;
 using Mapster;
+using static FootballManager.Infrastructure.Clients.OptionValues;
 
 namespace FootballManager.Infrastructure.Clients;
 
@@ -432,18 +433,6 @@ internal sealed class TacticEditorBridgeClient(
         };
     }
 
-    // A dropdown's options as keys and labels; options the game's enum doesn't name are left out.
-    private static List<TacticOption> Choices(IEnumerable<BridgeOptionDto>? options, IReadOnlyDictionary<long, string> names)
-    {
-        return (options ?? [])
-            .Select(Unwrap)
-            .OfType<BridgeOptionDto>()
-            .Where(option => option.PropertyValue is { } id && names.ContainsKey(id))
-            .DistinctBy(option => option.PropertyValue)
-            .Select(option => new TacticOption(names[option.PropertyValue!.Value], option.DisplayValue))
-            .ToList();
-    }
-
     // The formations themselves: the groups' entries and the recommendations, not the group headers or the card link
     // (both wrapped in RowData).
     private static IEnumerable<BridgeOptionDto> Leaves(IEnumerable<BridgeOptionDto>? rows)
@@ -451,37 +440,6 @@ internal sealed class TacticEditorBridgeClient(
         return (rows ?? []).SelectMany(row => row.ChildList is { } children ? Leaves(children)
             : row.RowData is null ? [row]
             : []);
-    }
-
-    private static BridgeOptionDto? Unwrap(BridgeOptionDto? option)
-    {
-        return option?.RowData ?? option;
-    }
-
-    private static WriteOutcome Outcome(BridgeWriteResultDto result, IReadOnlyDictionary<long, string> names)
-    {
-        return new WriteOutcome(Key(names, (long?)ValueOf(result.Before)), Key(names, (long?)ValueOf(result.After)));
-    }
-
-    // A number, or a dropdown option's value.
-    private static ulong? ValueOf(JsonElement? value)
-    {
-        return value switch
-        {
-            { ValueKind: JsonValueKind.Number } number when number.TryGetUInt64(out var id) => id,
-            { ValueKind: JsonValueKind.Object } option when option.TryGetProperty("PropertyValue", out var inner) => ValueOf(inner),
-            _ => null
-        };
-    }
-
-    private static string? Key(IReadOnlyDictionary<long, string> names, long? id)
-    {
-        return id is { } value ? names.GetValueOrDefault(value) : null;
-    }
-
-    private static string? Key(IReadOnlyDictionary<ulong, string> names, ulong? id)
-    {
-        return id is { } value ? names.GetValueOrDefault(value) : null;
     }
 
     private static long IdOf(IReadOnlyDictionary<long, string> names, string key, string what)

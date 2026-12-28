@@ -371,10 +371,8 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
     private sealed class EditRun(
         ITacticEditorGameClient game, TacticOptions options, RoleLookup roles, TacticEdit edit, bool apply,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) : StepRun(edit.Steps, apply)
     {
-        private bool _stopped;
-
         public async Task RunAsync(TacticChanges changes, EditableTactic tactic)
         {
             // What a dry run can't see before writing: another slot's settings, and positions after a formation change.
@@ -392,7 +390,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                 edit.Notes.Add($"Slot {changes.Slot} becomes the tactic the team plays, and stays so. The starting eleven " +
                                "goes with it by slot index, as when switching in the game.");
                 tactic = await RefreshAsync(tactic);
-                settingsUnseen = lineupUnseen = !apply;
+                settingsUnseen = lineupUnseen = !Apply;
             }
 
             // A setting asked for that the tactic already holds gets an Unchanged step, so the answer accounts for every
@@ -413,7 +411,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                     edit.Notes.Add("A new style resets the mentality and every team instruction to the style's own; the " +
                                    "ones given here are set after it.");
                     tactic = await RefreshAsync(tactic);
-                    settingsUnseen |= !apply;
+                    settingsUnseen |= !Apply;
                 }
             }
 
@@ -473,7 +471,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                 edit.Notes.Add("A formation change makes the game redo the lineup: players change slots and that phase's " +
                                "roles go back to their defaults. The lineup given here is placed after it.");
                 tactic = await RefreshAsync(tactic);
-                lineupUnseen |= !apply;
+                lineupUnseen |= !Apply;
             }
 
             if (changes.Lineup.Count > 0 && lineupUnseen)
@@ -492,7 +490,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             }
 
             // Picks into the eleven can move players between it and the bench: the bench is read again after them.
-            await BenchAsync(changes.Bench, await RefreshAsync(tactic), lineupUnseen, picksPlanned: !apply && changes.Lineup.Count > 0);
+            await BenchAsync(changes.Bench, await RefreshAsync(tactic), lineupUnseen, picksPlanned: !Apply && changes.Lineup.Count > 0);
         }
 
         // Fills the bench's places in order. A pick of a player from elsewhere in the matchday squad swaps him with the
@@ -558,7 +556,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
             tactic = await RefreshAsync(tactic);
 
-            foreach (var (step, index, expected) in picks.Where(p => apply && p.Step.Status == EditStepStatus.Done))
+            foreach (var (step, index, expected) in picks.Where(p => Apply && p.Step.Status == EditStepStatus.Done))
             {
                 var held = tactic.Bench.FirstOrDefault(place => place.Index == index)?.PlayerName;
 
@@ -566,7 +564,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                 {
                     step.Status = EditStepStatus.Failed;
                     step.Detail = $"The game holds {held ?? "nobody"} there instead (a trialist can't be picked, say).";
-                    _stopped = true;
+                    Stopped = true;
                 }
             }
         }
@@ -789,7 +787,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                     }
 
                     // A dry run doesn't move anyone, and a move can reset the role, so it plans every moved slot's role.
-                    var position = apply ? slot.Position.For(inPossession) : targets[inPossession].GetValueOrDefault(slot.Index);
+                    var position = Apply ? slot.Position.For(inPossession) : targets[inPossession].GetValueOrDefault(slot.Index);
                     var current = slot.Role.For(inPossession);
 
                     if (position is null)
@@ -799,7 +797,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
                     var step = Step("Role", $"{players[slot.Index]} ({PhaseName(inPossession)}, {position.Code})", current, role);
 
-                    if (current == role && (apply || !moved.Contains((slot.Index, inPossession))))
+                    if (current == role && (Apply || !moved.Contains((slot.Index, inPossession))))
                     {
                         Unchanged(step);
                         continue;
@@ -901,7 +899,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
         private void Verify(
             List<(TacticEditStep Step, int Index, string? Expected)> steps, EditableTactic tactic, Func<EditableSlot, string?> value)
         {
-            foreach (var (step, index, expected) in steps.Where(s => apply && s.Step.Status == EditStepStatus.Done))
+            foreach (var (step, index, expected) in steps.Where(s => Apply && s.Step.Status == EditStepStatus.Done))
             {
                 var held = value(tactic.Lineup[index]);
 
@@ -909,83 +907,14 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
                 {
                     step.Status = EditStepStatus.Failed;
                     step.Detail = $"The game holds {held ?? "nothing"} there instead.";
-                    _stopped = true;
+                    Stopped = true;
                 }
             }
         }
 
         private async Task<EditableTactic> RefreshAsync(EditableTactic tactic)
         {
-            return apply && !_stopped ? await game.GetTacticAsync(cancellationToken) : tactic;
-        }
-
-        private Task WriteAsync(TacticEditStep step, Func<Task<string?>> write)
-        {
-            return WriteAllAsync([Write(step, write)]);
-        }
-
-        // One write at a time: the game drops writes to the same property that arrive together (nine roles sent at once
-        // left eight unchanged). Each returns the key the game holds afterwards, or null when it can't say;
-        // holding anything other than the step's target is a failure, and stops the edit.
-        private async Task WriteAllAsync(IReadOnlyCollection<(TacticEditStep Step, Func<Task<string?>> Write)> writes)
-        {
-            edit.Steps.AddRange(writes.Select(write => write.Step));
-
-            foreach (var (step, write) in writes)
-            {
-                if (!apply || _stopped)
-                {
-                    step.Status = apply ? EditStepStatus.Skipped : EditStepStatus.Planned;
-                    continue;
-                }
-
-                try
-                {
-                    var after = await write();
-                    var kept = after is not null && step.To is not null && after != step.To;
-
-                    step.Status = kept ? EditStepStatus.Failed : EditStepStatus.Done;
-
-                    if (kept)
-                    {
-                        step.Detail = $"The game holds {after} instead.";
-                    }
-                }
-                catch (Exception exception) when (exception is GameRejectedException or GameUnavailableException)
-                {
-                    step.Status = EditStepStatus.Failed;
-                    step.Detail = exception.Message;
-                }
-
-                _stopped |= step.Status == EditStepStatus.Failed;
-            }
-        }
-
-        // A step asked for that the tactic already holds, in a run or a dry run alike: nothing is written.
-        private void Unchanged(TacticEditStep step, string? detail = null)
-        {
-            step.Status = EditStepStatus.Unchanged;
-            step.Detail = detail;
-            edit.Steps.Add(step);
-        }
-
-        // A step found impossible before writing, in a run or a dry run alike: nothing after it is written.
-        private void Fail(TacticEditStep step, string problem)
-        {
-            step.Status = EditStepStatus.Failed;
-            step.Detail = problem;
-            edit.Steps.Add(step);
-            _stopped = true;
-        }
-
-        private static (TacticEditStep, Func<Task<string?>>) Write(TacticEditStep step, Func<Task<string?>> write)
-        {
-            return (step, write);
-        }
-
-        private static TacticEditStep Step(string action, string? subject, string? from, string? to)
-        {
-            return new TacticEditStep { Action = action, Subject = subject, From = from, To = to };
+            return Apply && !Stopped ? await game.GetTacticAsync(cancellationToken) : tactic;
         }
     }
 }

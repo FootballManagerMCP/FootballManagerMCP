@@ -65,6 +65,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | Matches | `get_matches` | Your season so far, match by match, with the shape you played |
 | | `get_match` | One match in depth: both teams' numbers, goals, red cards, shoot-outs, substitutions, every player's position, role and stats, the game's post-match analysis, and the tactical changes you made during it when the API watched it |
 | | `get_match_charts` | Where a match was played: both teams' action zones, average positions and passing links, or one player's heat map |
+| | `change_match` | Changes your match while it's being played: substitutions, mentality and team instructions (only after you've said yes, see [Safety](#safety)) |
 | | `get_live_match` | Your match while it's being played: clock, score, both teams' numbers, goals and bookings, your players' live ratings, condition and stats, the bench, momentum, your staff's touchline feedback, and the tactic you're playing with and the changes made to it so far |
 | Opponents | `get_team` | A scouting report on any team: record, style home and away, usual shapes and starters, squad |
 | | `get_opposition_report` | The opposition report for any team: the game's view of the next meeting, key player, strengths and weaknesses, injuries with expected return, bans in every competition |
@@ -108,21 +109,23 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
   request at a time, so nothing else reads or writes while another team is the current one.
 - **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
-  `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`) only check
-  and describe the change unless they're called with `apply: true`. Their descriptions tell the AI to ask you before
-  applying.
-- **Answers to messages wait for your yes.** `answer_message` doesn't trust the AI to have asked: before it sends an
-  answer, your AI client asks you to confirm, and nothing is sent without your yes. A client that can't ask (it
-  doesn't support MCP elicitation) gets nothing sent. You choose otherwise in the MCP server's configuration, where
-  the AI can't change it: the environment variable `MCPFM_WRITES` set to `auto` lets answers through without asking
-  (for an AI playing on its own), `off` refuses them all, and `ask` is the default. In Claude Code:
+  `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`,
+  `change_match`) only check and describe the change unless they're called with `apply: true`. Their descriptions
+  tell the AI to ask you before applying.
+- **Answers to messages and changes to a match wait for your yes.** `answer_message` and `change_match` can't be
+  undone, so they don't trust the AI to have asked: before they send anything, your AI client asks you to confirm, and
+  nothing is sent without your yes. A client that can't ask (it doesn't support MCP elicitation) gets nothing sent.
+  You choose otherwise in the MCP server's configuration, where the AI can't change it: the environment variable
+  `MCPFM_WRITES` set to `auto` lets both through without asking (for an AI playing on its own), `off` refuses them
+  all, and `ask` is the default. In Claude Code:
   `claude mcp add --scope user football-manager -e MCPFM_WRITES=auto -- dotnet run --project C:\Code\MCPFM\src\McpServer`.
 - **Scouting shows its cost first.** Scouting has no price up front: it costs travel and expenses as the scout works.
   The dry runs of `scout_player` and `scout_team` show the season's scouting budget (spent and left) and the game's own
   confirmation message, and the game's warnings block the change. `scout_team`, `shortlist_players`, `offer_trials` and `end_trials` only
   apply with the number of players you agreed to: if the plan has changed since the dry run, nothing is sent.
-- **No changes during a match.** The plugin refuses every change while a match is being played, and when it can't
-  tell whether one is.
+- **No changes during a match, except to the match.** The plugin refuses every change while a match is being played,
+  and when it can't tell whether one is. Only `change_match` goes the other way: its substitutions, team instructions
+  and mentality are refused unless your match is being played, and they never touch your tactic slots.
 - **Web pages can't change your game.** The plugin only takes a change as a POST with its own header, which a page
   open in your browser can't send to it. The API and Seq listen on this machine only.
 - **Your saves are left alone.** No tool saves the game, continues to the next day, or opens or closes a save. The
@@ -213,7 +216,7 @@ The build copies the plugin to `BepInEx\plugins\MCPFM\FootballManager.Plugin.dll
 1. Start Football Manager 27 and load your career save.
 2. Open <http://localhost:5121/status> in a browser, or run `curl.exe http://localhost:5121/status`.
 
-**Check:** the page starts with `bridge: MCPFM Bridge 0.13.0`. `BepInEx\LogOutput.log` has a line
+**Check:** the page starts with `bridge: MCPFM Bridge 0.14.0`. `BepInEx\LogOutput.log` has a line
 `Listening on http://localhost:5121/`.
 
 ### 6. Start the API
@@ -364,7 +367,7 @@ The game is running and has the plugin loaded. Close the game and build again.
 Load your career first. Tools that read a match or a team need the save fully loaded, past the loading screen.
 
 **A change is refused: "A match is being played"**
-Wait until the match is over. Changes are blocked during matches on purpose.
+Wait until the match is over. Changes are blocked during matches on purpose; only `change_match` works then.
 
 **The API in Docker can't reach the game**
 The container reaches the game through `host.docker.internal`, and the plugin only answers requests addressed to

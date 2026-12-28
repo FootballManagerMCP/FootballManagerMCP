@@ -35,8 +35,8 @@ internal sealed class TeamInstructionReader(GameBridge bridge, GameVocabulary vo
         var entries = (await catalog).Where(entry => entry.Instruction is not null && entry.TeamInstructionId is not null).ToList();
         var chosen = entries.ToDictionary(entry => entry, entry => held.ElementAtOrDefault(entry.TeamInstructionId!.Value)?.Values.TeamInstruction);
 
-        // A tactic can hold an option the screen lists under another name (a style's reset sets CrossingStyleNone where
-        // the screen offers CrossingNone): those go by the game's property name.
+        // A tactic can hold an option the screen lists under another id (the registry has two for no crossing style, and
+        // only one is listed): those go by the game's property name.
         var unlisted = chosen.Values.OfType<ulong>().Where(id => !entries.Any(entry => entry.Options.Any(option => option.Id == id))).ToList();
         var names = await bridge.GetNamesAsync(unlisted, cancellationToken);
 

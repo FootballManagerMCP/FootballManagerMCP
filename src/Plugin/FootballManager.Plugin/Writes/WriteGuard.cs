@@ -3,6 +3,9 @@ using FootballManager.Plugin.Data;
 namespace FootballManager.Plugin.Writes;
 
 // Writes change the user's game, so they need an explicit confirm and are refused while a match is being played.
+// Changes to the match itself (a substitution, a quick change, the match tactic's mentality) go the other way: they
+// are refused unless the match screen holds a match. They don't go by the next fixture's flag, which has stayed false
+// through a whole match.
 //
 // The game answers the next fixture's IsLiveMatch with true during its match and null otherwise (not false). Without
 // a next fixture the path runs through an empty record, which the game never answers: the fixture itself, answered
@@ -47,6 +50,13 @@ internal static class WriteGuard
         {
             throw new ArgumentException("The game didn't say whether a match is being played, so nothing was written. Try again.");
         }
+    }
+
+    public static async Task EnsureMatchChangeAllowedAsync(bool confirmed)
+    {
+        EnsureConfirmed(confirmed);
+
+        await MatchTactic.EnsureOnScreenAsync();
     }
 
     private static bool NoFixture(PropertyBinding fixture)

@@ -1,3 +1,4 @@
+using FootballManager.Api.Requests.Matches;
 using FootballManager.Api.Requests.Scouting;
 using FootballManager.Api.Responses.Competitions;
 using FootballManager.Api.Requests.Tactics.Editing;
@@ -18,6 +19,7 @@ using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
+using FootballManager.Domain.Matches.Editing;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
@@ -82,6 +84,10 @@ public class MappingConfig
         config.NewConfig<SetTacticRequest, TacticChanges>()
             .Map(dest => dest.TeamInstructions, src => src.TeamInstructions ?? new Dictionary<string, string>())
             .Map(dest => dest.Lineup, src => src.Lineup ?? new List<LineupChangeRequest>());
+
+        config.NewConfig<ChangeMatchRequest, MatchChanges>()
+            .Map(dest => dest.TeamInstructions, src => src.TeamInstructions ?? new Dictionary<string, string>())
+            .Map(dest => dest.Substitutions, src => src.Substitutions ?? new List<SubstitutionRequest>());
 
         RegisterMatches(config);
         RegisterScouting(config);

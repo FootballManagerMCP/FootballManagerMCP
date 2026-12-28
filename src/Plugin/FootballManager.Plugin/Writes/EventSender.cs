@@ -6,8 +6,9 @@ using SI.Interop;
 namespace FootballManager.Plugin.Writes;
 
 // Sends one of the tactics events the game's screens raise (a role picked, a formation chosen, a player put in a
-// slot, a preset applied), for the game's own handler to act on exactly as after a click. Each field comes from the request, or else
-// from the last recorded event of that type, so a real click's contents can serve as the template.
+// slot, a preset applied, the team handed in for a match), for the game's own handler to act on exactly as after a
+// click. Each field comes from the request, or else from the last recorded event of that type, so a real click's
+// contents can serve as the template.
 internal static class EventSender
 {
     public const string RoleType = "role";
@@ -17,13 +18,18 @@ internal static class EventSender
     // Raised by the tactic menu, e.g. applying a preset: Data is a row of the tactic's ModifyTacticOptions tree.
     public const string ModifyType = "modify";
 
+    // Raised on match day by the yes to the game's last question about the team (too few substitutes, a tired player):
+    // the match then starts, played on the match screen. The Continue button only asks the question again.
+    public const string SubmitType = "submit";
+
     // The value fields each event carries, and the game records it targets.
     private static readonly Dictionary<string, (string[] Values, string[] References)> Fields = new()
     {
         [RoleType] = (["InPossession", "SelectionIndex", "PositionMask", "Person", "Data"], ["Tactic"]),
         [FormationType] = (["InPossession", "Data"], ["Target"]),
         [SelectionType] = (["Data", "Position", "IsInPossession", "TeamSelectionIndex"], ["Target", "Team"]),
-        [ModifyType] = (["Data", "SecondaryData", "Team", "IsAddingSlot"], ["Target"])
+        [ModifyType] = (["Data", "SecondaryData", "Team", "IsAddingSlot"], ["Target"]),
+        [SubmitType] = ([], ["Tactic"])
     };
 
     public static IReadOnlyCollection<string> Types => Fields.Keys;
@@ -106,6 +112,12 @@ internal static class EventSender
                     _IsInPossession_k__BackingField = Value("IsInPossession"),
                     _TeamSelectionIndex_k__BackingField = Value("TeamSelectionIndex")
                 },
+                SubmitType => new ConfirmTeamSelectionEvent
+                {
+                    _TacticReference_k__BackingField = TacticOf(Reference("Tactic")),
+                    _UsingInstantResult_k__BackingField = false,
+                    _TeamSelectionCancelled_k__BackingField = false
+                },
                 _ => new ModifyTacticEvent
                 {
                     _Target_k__BackingField = Reference("Target"),
@@ -129,6 +141,11 @@ internal static class EventSender
                 ["sent"] = sent.Description
             });
         });
+    }
+
+    private static TacticReference TacticOf(InteropReference reference)
+    {
+        return reference.TryCast<TacticReference>() ?? throw new ArgumentException("The Tactic given isn't a tactic.");
     }
 
     private static TeamReference TeamOf(InteropReference reference)

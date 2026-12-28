@@ -68,6 +68,10 @@
       <HintPath>$(BepInExDir)\interop\FM.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="FM.Match">
+      <HintPath>$(BepInExDir)\interop\FM.Match.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="FM.GamePlugin">
       <HintPath>$(BepInExDir)\interop\FM.GamePlugin.dll</HintPath>
       <Private>false</Private>
