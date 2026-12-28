@@ -31,6 +31,11 @@ internal sealed class FinancesBridgeClient(GameBridge bridge) : IFinancesGameCli
         }
 
         var finances = record.Values.Adapt<ClubFinances>();
+        var displays = await bridge.FormatMoneyAsync(
+            [finances.Balance, finances.TransferBudget, finances.TransferSpendingThisSeason], cancellationToken);
+        finances.BalanceDisplay = Display(finances.Balance);
+        finances.TransferBudgetDisplay = Display(finances.TransferBudget);
+        finances.TransferSpendingThisSeasonDisplay = Display(finances.TransferSpendingThisSeason);
 
         if (record.Values.CanViewClauses != false)
         {
@@ -44,6 +49,8 @@ internal sealed class FinancesBridgeClient(GameBridge bridge) : IFinancesGameCli
         }
 
         return finances;
+
+        string? Display(long? amount) => amount is { } value ? displays.GetValueOrDefault(value) : null;
     }
 
     // Each clause with the player of its row. The game can hold a clause twice under two ids (a player's 30 % sell-on

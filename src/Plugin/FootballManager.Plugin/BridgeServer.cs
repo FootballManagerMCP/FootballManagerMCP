@@ -189,6 +189,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/bindings" => Text(() => BindingTreeDumper.Dump(query["path"], ParseInt(query["depth"], 1))),
         "/schema" => Json(() => MainThreadDispatcher.RunAsync(
             () => PropertySchema.Describe(query["type"] ?? "person", query["filter"]))),
+        "/money" => Json(() => MainThreadDispatcher.RunAsync(
+            () => Data.Json.Serialize(MoneyDisplay.Format(query["amounts"])))),
         "/names" => Text(() => Data.Json.Serialize(IdentifierCatalog.NamesOf(query["ids"])), "application/json; charset=utf-8"),
         "/instructions" => Text(() => Data.Json.Serialize(TeamInstructionCatalog.Describe()), "application/json; charset=utf-8"),
         "/player-instructions" => Text(() => Data.Json.Serialize(PlayerInstructionCatalog.Describe()), "application/json; charset=utf-8"),

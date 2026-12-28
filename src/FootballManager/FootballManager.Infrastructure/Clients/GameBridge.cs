@@ -87,6 +87,31 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
             : await GetAsync<Dictionary<string, string?>>($"/names?ids={list}", cancellationToken);
     }
 
+    /// <summary>Formats GBP amounts with the game's currency settings when the plugin supports it.</summary>
+    public async Task<Dictionary<long, string>> FormatMoneyAsync(
+        IEnumerable<long?> amounts, CancellationToken cancellationToken)
+    {
+        var values = string.Join(',', amounts.OfType<long>().Distinct().Select(
+            amount => amount.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        if (values.Length == 0)
+        {
+            return [];
+        }
+
+        try
+        {
+            var displays = await GetAsync<Dictionary<long, string>>($"/money?amounts={values}", cancellationToken);
+            // During startup the formatter can return an unresolved FM cash token.
+            return displays.Where(pair => !string.IsNullOrWhiteSpace(pair.Value) &&
+                !pair.Value.StartsWith("cash#", StringComparison.Ordinal)).ToDictionary();
+        }
+        catch (GameUnavailableException)
+        {
+            // Older plugins have no formatter. The numeric amounts and the game's existing labels still work.
+            return [];
+        }
+    }
+
     /// <summary>A plugin endpoint whose JSON isn't a record, e.g. /enums or /instructions.</summary>
     public Task<T> GetJsonAsync<T>(string path, CancellationToken cancellationToken)
     {
