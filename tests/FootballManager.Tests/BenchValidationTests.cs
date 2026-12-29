@@ -9,6 +9,7 @@ namespace FootballManager.Tests;
 public class BenchValidationTests
 {
     private const int BenchPlaces = 7;
+    private const int LoanedOut = 20;
 
     private readonly ITacticEditorGameClient _game = Substitute.For<ITacticEditorGameClient>();
     private readonly TacticEditingService _editing;
@@ -41,7 +42,17 @@ public class BenchValidationTests
     {
         var result = await _editing.SetTacticAsync(new TacticChanges { Slot = 1, Bench = [999] }, apply: false);
 
-        Assert.Contains("No first-team player has id 999", Messages(result));
+        Assert.Contains("No player of the club has id 999", Messages(result));
+    }
+
+    // The game takes them on the bench without a word, and the match starts without them.
+    [Fact]
+    public async Task A_player_on_loan_at_another_club_is_refused()
+    {
+        var bench = await _editing.SetTacticAsync(new TacticChanges { Slot = 1, Bench = [12, LoanedOut] }, apply: false);
+
+        Assert.Equal("bench[1]", Assert.IsType<ValidationError>(Assert.Single(bench.Errors)).PropertyName);
+        Assert.Contains($"Player {LoanedOut} is on loan at another club", Messages(bench));
     }
 
     [Fact]
@@ -77,7 +88,8 @@ public class BenchValidationTests
             Slots = [1, 2, 3],
             Lineup = Enumerable.Range(0, 11).Select(index => new EditableSlot { Index = index, PlayerId = index + 1, PlayerName = $"Player {index + 1}" }).ToList(),
             Bench = Enumerable.Range(11, BenchPlaces).Select(index => new BenchPlace { Index = index }).ToList(),
-            Squad = Enumerable.Range(1, 20).ToDictionary(id => id, id => $"Player {id}")
+            Squad = Enumerable.Range(1, 20).ToDictionary(id => id, id => $"Player {id}"),
+            OnLoanElsewhere = [LoanedOut]
         };
     }
 }

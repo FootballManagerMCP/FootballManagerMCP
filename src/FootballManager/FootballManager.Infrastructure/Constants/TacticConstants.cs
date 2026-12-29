@@ -20,9 +20,14 @@ internal static class TacticConstants
     public const int PickPlayerOption = 2;
     public const int OutsideMatchdaySquad = -1;
 
-    // From the team (the base of a bench pick): its tactic and its players.
+    // From the team a pick's player is in (the pick's base): the user's tactic and the team's players. A write's paths take
+    // a list's place at their end only, so a pick can't start from the user's team and go through the club's list.
     public const string TacticFromTeam = "Tactic";
+    public const string TacticFromClubTeam = "Club.MainTeam.Tactic";
     public const string PlayersFromTeam = "Players";
+
+    /// <summary>Another of the club's teams, by its place in the club's list.</summary>
+    public static string ClubTeamPath(int index) => $"{TeamPath}.{GameConstants.ClubTeams}[{index}]";
 
     // Contexts.
     public const string TeamSelectionIndex = "TeamSelectionIndex";

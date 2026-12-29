@@ -22,6 +22,7 @@ using FootballManager.Domain.Continuing;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
+using FootballManager.Domain.Matches.Playing;
 using FootballManager.Domain.Matches.Editing;
 using FootballManager.Domain.Messages;
 using FootballManager.Domain.Players;
@@ -42,6 +43,7 @@ public class MappingConfig
     public void Register(TypeAdapterConfig config)
     {
         config.NewConfig<Squad, SquadResponse>()
+            .Map(dest => dest.ClubTeams, src => src.ClubTeams.Count > 0 ? src.ClubTeams : null)
             .Map(dest => dest.Registrations, src => src.Registrations.Count > 0 ? src.Registrations : null);
 
         config.NewConfig<PlayerRegistration, PlayerRegistrationResponse>()
@@ -491,6 +493,7 @@ public class MappingConfig
         Rounded(config.NewConfig<LiveMatchPlayer, LiveMatchPlayerResponse>())
             .Map(dest => dest.HasLeft, src => src.HasLeft ? true : (bool?)null)
             .Map(dest => dest.YellowCard, src => src.YellowCard ? true : (bool?)null)
+            .Map(dest => dest.IsInjured, src => src.IsInjured ? true : (bool?)null)
             .Map(dest => dest.RedCard, src => src.RedCard ? true : (bool?)null);
         config.NewConfig<LiveMatchSubstitute, LiveMatchSubstituteResponse>();
         config.NewConfig<MatchBooking, MatchBookingResponse>();
@@ -498,6 +501,15 @@ public class MappingConfig
         config.NewConfig<LiveMatch, LiveMatchResponse>()
             .Map(dest => dest.Bookings, src => src.Bookings, src => src.Bookings.Count > 0)
             .Map(dest => dest.Feedback, src => src.Feedback, src => src.Feedback.Count > 0);
+
+        config.NewConfig<PlayedMatch, PlayedMatchResponse>()
+            .Map(dest => dest.Stage, src => src.Standing.Stage)
+            .Map(dest => dest.State, src => src.Standing.Key)
+            .Map(dest => dest.Opponent, src => src.Standing.Opponent)
+            .Map(dest => dest.Clock, src => src.Standing.Clock)
+            .Map(dest => dest.Period, src => src.Standing.Period)
+            .Map(dest => dest.GoalsFor, src => src.Standing.GoalsFor)
+            .Map(dest => dest.GoalsAgainst, src => src.Standing.GoalsAgainst);
 
         // The tactic a match is played with, and the changes seen while it was watched.
         config.NewConfig<MatchTactic, MatchTacticResponse>();

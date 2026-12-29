@@ -3,7 +3,6 @@ using System.Web;
 using FootballManager.Application.Exceptions;
 using FootballManager.Domain.Messages;
 using FootballManager.Infrastructure.Clients;
-using Mapster;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -28,8 +27,7 @@ public class MessageAnswersTests
 
     static MessageAnswersTests()
     {
-        // The client maps through the global settings, as the API registers them.
-        new Infrastructure.Mappings.MappingConfig().Register(TypeAdapterConfig.GlobalSettings);
+        SharedMappings.Register();
     }
 
     [Fact]

@@ -54,7 +54,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 
 | Area | Tool | What it does |
 |---|---|---|
-| Squad | `get_squad` | Your first team: positions, condition, morale, season numbers; attributes, and contracts in full (bonuses, clauses, squad status, loans, promises), on request |
+| Squad | `get_squad` | Your first team, or your reserves and youth sides: positions, condition, morale, season numbers; attributes, and contracts in full (bonuses, clauses, squad status, loans, promises), on request |
 | | `get_fitness` | Your first team as the Medical Centre sees it, highest injury risk first: condition, sharpness, fatigue, match load, injury risk with its reason, current injury |
 | Staff | `get_staff` | Your club staff by department, training coaching category ratings and workloads, contracts, and coaching/scouting/medical attributes |
 | Tactics | `get_tactics` | Your three tactic slots with the game's effectiveness ratings, and the active one in full |
@@ -67,6 +67,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | Matches | `get_matches` | Your season so far, match by match, with the shape you played |
 | | `get_match` | One match in depth: both teams' numbers, goals, red cards, shoot-outs, substitutions, every player's position, role and stats, the game's post-match analysis, and the tactical changes you made during it when the API watched it |
 | | `get_match_charts` | Where a match was played: both teams' action zones, average positions and passing links, or one player's heat map |
+| | `play_match` | Plays your match, a stretch at a time: confirms the team, kicks off, and pauses every 15 minutes, or at once at a goal, a red card, an injury or the end of a half, so the AI can look and change things before it plays on (only after you've said yes, see [Safety](#safety)) |
 | | `change_match` | Changes your match while it's being played: substitutions, mentality and team instructions (only after you've said yes, see [Safety](#safety)) |
 | | `get_live_match` | Your match while it's being played: clock, score, both teams' numbers, goals and bookings, your players' live ratings, condition and stats, the bench, momentum, your staff's touchline feedback, and the tactic you're playing with and the changes made to it so far |
 | Opponents | `get_team` | A scouting report on any team: record, style home and away, usual shapes and starters, squad |
@@ -113,9 +114,9 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
 - **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`,
-  `change_match`, `continue_game`, `set_set_pieces`) only check and describe the change unless they're called with `apply: true`. Their
+  `change_match`, `play_match`, `continue_game`, `set_set_pieces`) only check and describe the change unless they're called with `apply: true`. Their
   descriptions tell the AI to ask you before applying.
-- **Answers to messages, changes to a match, Continue and set pieces wait for your yes.** `answer_message`,
+- **Answers to messages, matches, Continue and set pieces wait for your yes.** `answer_message`, `play_match`,
   `change_match` and `continue_game` can't be undone, and `set_set_pieces` replaces every routine, also those you
   changed by hand, so they don't trust the AI to have asked: before they send anything, your AI client
   asks you to confirm, and nothing is sent without your yes. A client that can't ask (it doesn't support MCP elicitation) gets nothing sent.
@@ -130,10 +131,12 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
 - **No changes during a match, except to the match.** The plugin refuses every change while a match is being played,
   and when it can't tell whether one is. Only `change_match` goes the other way: its substitutions, team instructions
   and mentality are refused unless your match is being played, and they never touch your tactic slots.
+- **A match is never left running.** `play_match` pauses it at every check, and also when a call is given up or fails
+  halfway.
 - **Web pages can't change your game.** The plugin only takes a change as a POST with its own header, which a page
   open in your browser can't send to it. The API and Seq listen on this machine only.
-- **Your saves are left alone.** No tool saves the game, or opens or closes a save. `continue_game` does move the save you
-  have open on in time: save first if you may want to go back. The plugin's `/load` and `/quit` endpoints open and quit
+- **Your saves are left alone.** No tool saves the game, or opens or closes a save. `continue_game` and `play_match` do
+  move the save you have open on in time: save first if you may want to go back. The plugin's `/load` and `/quit` endpoints open and quit
   one save of your choice, a copy for an AI to experiment on alone (see [Configuration](#configuration)). Neither is
   exposed as a tool, and each needs `confirm=true`. `/load` also needs `supervised=true`: only run it with someone
   watching the game. On 27.0.1 it has opened the most recent save instead of the copy; `/session` then warns, and
@@ -220,7 +223,7 @@ The build copies the plugin to `BepInEx\plugins\MCPFM\FootballManager.Plugin.dll
 1. Start Football Manager 27 and load your career save.
 2. Open <http://localhost:5121/status> in a browser, or run `curl.exe http://localhost:5121/status`.
 
-**Check:** the page starts with `bridge: MCPFM Bridge 0.14.0`. `BepInEx\LogOutput.log` has a line
+**Check:** the page starts with `bridge: MCPFM Bridge 0.15.0`. `BepInEx\LogOutput.log` has a line
 `Listening on http://localhost:5121/`.
 
 ### 6. Start the API
@@ -371,7 +374,8 @@ The game is running and has the plugin loaded. Close the game and build again.
 Load your career first. Tools that read a match or a team need the save fully loaded, past the loading screen.
 
 **A change is refused: "A match is being played"**
-Wait until the match is over. Changes are blocked during matches on purpose; only `change_match` works then.
+Wait until the match is over. Changes are blocked during matches on purpose; only `change_match` and
+`play_match` work then.
 
 **The API in Docker can't reach the game**
 The container reaches the game through `host.docker.internal`, and the plugin only answers requests addressed to

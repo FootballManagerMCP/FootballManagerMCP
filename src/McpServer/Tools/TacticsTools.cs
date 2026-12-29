@@ -147,7 +147,8 @@ public static class TacticsTools
         List<LineupEntry>? lineup = null,
         [Description("The substitutes by FM id, in the bench's order from its first place (the bench has as many " +
                      "places as the competition allows; the answer says how many if too many are given). Players not " +
-                     "in the starting eleven, nor trialists, who can't be picked. Places after the last one given keep " +
+                     "in the starting eleven, nor trialists or players on loan elsewhere, who can't be picked; when the first team is short, the " +
+                     "club's other teams have some (get_squad with teamId), who stay in their team. Places after the last one given keep " +
                      "whoever holds them. Left out, the bench stays as it is, and the answer warns when it's empty: " +
                      "always set it when setting up a match.")]
         List<int>? bench = null,

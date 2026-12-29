@@ -138,7 +138,7 @@ public class TacticsService(ITacticsGameClient gameClient, ISquadGameClient squa
 
         try
         {
-            squad = await squadClient.GetSquadAsync([], includeAbility: false, includeStats: false, includeContract: false, cancellationToken);
+            squad = await squadClient.GetSquadAsync([], includeAbility: false, includeStats: false, includeContract: false, cancellationToken: cancellationToken);
         }
         catch (GameUnavailableException exception)
         {

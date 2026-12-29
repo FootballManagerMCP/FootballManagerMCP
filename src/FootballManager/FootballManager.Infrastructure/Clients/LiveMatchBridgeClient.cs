@@ -151,6 +151,25 @@ internal sealed class LiveMatchBridgeClient(GameBridge bridge, MatchTacticReader
         return match.Values;
     }
 
+    /// <summary>A side's players sent off so far; null when the game doesn't say.</summary>
+    public async Task<int?> RedCardsAsync(bool isHome, CancellationToken cancellationToken)
+    {
+        return (await SideAsync(isHome, cancellationToken)).Stats?.RedCards;
+    }
+
+    /// <summary>The user's players hurt in the match so far; null when the game doesn't say.</summary>
+    public async Task<int?> InjuredPlayersAsync(int? teamId, CancellationToken cancellationToken)
+    {
+        var named = await bridge.GetListAsync<BridgeMatchPlayerDto>(
+            BridgeQuery.FromLiveMatch()
+                .List(LiveMatchConstants.MatchPlayers)
+                .WithHumanAndTeam()
+                .Props(LiveMatchConstants.MatchPlayerInjuryProperties),
+            cancellationToken);
+
+        return LiveSquad.Injured(named.Items.Select(item => item.Values), teamId);
+    }
+
     // One side's numbers, as a played match's are read (context isHomeTeam).
     private async Task<BridgeMatchSideDto> SideAsync(bool isHome, CancellationToken cancellationToken)
     {

@@ -148,7 +148,7 @@ public static class MatchesTools
                  "is. By default this is a dry run: it checks everything and returns the planned steps without changing " +
                  "anything. Show the user the plan, and only call again with apply=true once they have agreed: their AI " +
                  "client then asks them to confirm, unless they set changes to go through on their own. The game plays on " +
-                 "meanwhile unless the user pauses it. The mentality and the instructions take effect at once; an " +
+                 "meanwhile unless it's paused, as play_match leaves it. The mentality and the instructions take effect at once; an " +
                  "instruction goes through the options between the one it holds and the one asked for, as the match " +
                  "screen steps it. Substitutions are made together at the next stoppage and can't be undone; the game " +
                  "decides how many are left. The substitute takes the position of the player he replaces. Each step " +

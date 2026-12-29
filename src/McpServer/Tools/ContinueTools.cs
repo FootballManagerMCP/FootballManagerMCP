@@ -19,8 +19,8 @@ public static class ContinueTools
                  "gives the save, the in-game date and what comes next: Advance (call again to move on), OpenMessages, " +
                  "AnswerMessage (the game won't move on until a message is answered: mustAnswer lists them, see " +
                  "answer_message), Wait (still processing: call again later) or GameScreen (the game has gone to one of " +
-                 "its own screens, named by state: a match, the team to submit; the user goes on from there in the " +
-                 "game). It never presses at AnswerMessage or GameScreen, so it doesn't start or play a match. Before " +
+                 "its own screens, named by state: at Tactics or SubmitTeam it's match day, and play_match goes on; " +
+                 "from the others the user does, in the game). It never presses at AnswerMessage or GameScreen, so it doesn't start or play a match. Before " +
                  "moving on, deal with what the messages ask, and set the tactic and lineup ahead of a match: a " +
                  "message flagged mustReply (a bid for a player, say) doesn't always hold the game. By " +
                  "default a dry run that only says where the game stands. Time can't be turned back, and this doesn't " +

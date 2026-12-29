@@ -12,6 +12,10 @@ internal sealed class BridgeRoleFitPlayerDto
     [JsonPropertyName(GameConstants.Name)]
     public string? Name { get; set; }
 
+    /// <summary>The club they play for now: another one than the user's while on loan there.</summary>
+    [JsonPropertyName(GameConstants.ClubId)]
+    public int? ClubId { get; set; }
+
     [JsonPropertyName(TacticConstants.RoleTable)]
     public List<BridgeRoleRowDto>? Roles { get; set; }
 }

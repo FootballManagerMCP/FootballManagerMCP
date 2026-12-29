@@ -27,7 +27,7 @@ public class SquadDepthTests
     {
         _tacticsClient.GetTacticsAsync(Arg.Any<CancellationToken>()).Returns(TwoSlotTactics());
         _squadClient.GetSquadAsync(
-                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, null, Arg.Any<CancellationToken>())
             .Returns(SampleSquad());
 
         _tacticsClient.GetRoleFitAsync(PitchPosition.GK, true, Arg.Any<CancellationToken>()).Returns(GkRoleFit(true));
@@ -91,7 +91,7 @@ public class SquadDepthTests
 
         _tacticsClient.GetTacticsAsync(Arg.Any<CancellationToken>()).Returns(TwoSlotTactics());
         _squadClient.GetSquadAsync(
-                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, null, Arg.Any<CancellationToken>())
             .Returns(squad);
         _tacticsClient.GetRoleFitAsync(PitchPosition.GK, true, Arg.Any<CancellationToken>()).Returns(GkRoleFit(true));
         _tacticsClient.GetRoleFitAsync(PitchPosition.GK, false, Arg.Any<CancellationToken>()).Returns(GkRoleFit(false));
@@ -112,7 +112,7 @@ public class SquadDepthTests
     {
         _tacticsClient.GetTacticsAsync(Arg.Any<CancellationToken>()).Returns(TwoSlotTactics());
         _squadClient.GetSquadAsync(
-                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, null, Arg.Any<CancellationToken>())
             .Returns(SampleSquad());
 
         _tacticsClient.GetRoleFitAsync(PitchPosition.GK, true, Arg.Any<CancellationToken>()).Returns(GkRoleFit(true));
@@ -147,7 +147,7 @@ public class SquadDepthTests
         tactics.Slots[1].Lineup[1].InPossession = "DCG (DCE)";
         _tacticsClient.GetTacticsAsync(Arg.Any<CancellationToken>()).Returns(tactics);
         _squadClient.GetSquadAsync(
-                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, false, null, Arg.Any<CancellationToken>())
             .Returns(SampleSquad());
 
         var depth = (await _service.GetSquadDepthAsync(slot: 2, top: 2)).Value;

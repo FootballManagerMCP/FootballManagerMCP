@@ -21,6 +21,9 @@ public class LiveMatchPlayer
     /// <summary>His condition as the match goes, 0-100.</summary>
     public int? Condition { get; set; }
 
+    /// <summary>Hurt in this match, whether he is still on the pitch or not.</summary>
+    public bool IsInjured { get; set; }
+
     public bool YellowCard { get; set; }
     public bool RedCard { get; set; }
     public double? Rating { get; set; }

@@ -31,4 +31,8 @@ internal sealed class BridgeMatchPlayerDto
     /// <summary>The minute he went off, 0 while he's on the pitch.</summary>
     [JsonPropertyName(LiveMatchConstants.MatchPlayerCameOff)]
     public int? CameOffMinute { get; set; }
+
+    /// <summary>The kind of injury he took in the match, 0 for none.</summary>
+    [JsonPropertyName(LiveMatchConstants.MatchPlayerInjury)]
+    public int? InjuryType { get; set; }
 }

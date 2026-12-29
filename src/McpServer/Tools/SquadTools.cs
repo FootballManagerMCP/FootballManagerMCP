@@ -7,7 +7,9 @@ namespace McpServer.Tools;
 public static class SquadTools
 {
     [McpServerTool(Name = "get_squad")]
-    [Description("Get the user's first-team squad from their running Football Manager 27 save, read live from the game. " +
+    [Description("Get the user's first-team squad from their running Football Manager 27 save, read live from the game, or " +
+                 "with teamId the squad of another of their club's teams (reserves, B team, youth sides), which clubTeams " +
+                 "lists by id: their players can be picked for a match with set_tactic too. " +
                  "For each player: FM id, name, age, positions, best role, personality, morale, condition (%, absent " +
                  "while injured), match sharpness (%), injury status, average rating this season, and the statuses the " +
                  "game shows for them (its status icons), each with the game's English key, label and details: " +
@@ -48,14 +50,18 @@ public static class SquadTools
                      "and the borrowing club's share of it, monthly fees, conditions (recall, cup games, ...) and options " +
                      "(an option to buy); and the promises the manager still has to keep, with their deadline and how " +
                      "the player sees them going. Text is in the game's language.")]
-        bool includeContract = false)
+        bool includeContract = false,
+        [Description("Another of the club's teams, by its id in clubTeams; left out, the first team. A registration is " +
+                     "only given for its players who are on a competition's list.")]
+        int? teamId = null)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
         var query = $"includeAttributes={includeAttributes.ToString().ToLowerInvariant()}" +
                     $"&includeHidden={includeHidden.ToString().ToLowerInvariant()}" +
                     $"&includeStats={includeStats.ToString().ToLowerInvariant()}" +
-                    $"&includeContract={includeContract.ToString().ToLowerInvariant()}";
+                    $"&includeContract={includeContract.ToString().ToLowerInvariant()}" +
+                    (teamId is null ? string.Empty : $"&teamId={teamId}");
 
         var response = await http.GetAsync($"/api/v1/squad?{query}");
         return await response.ReadContentOrError();

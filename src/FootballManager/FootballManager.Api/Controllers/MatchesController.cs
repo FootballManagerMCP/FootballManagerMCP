@@ -5,6 +5,7 @@ using FootballManager.Api.Responses.Matches;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Matches;
 using FootballManager.Domain.Matches.Editing;
+using FootballManager.Domain.Matches.Playing;
 using Mapster;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +15,8 @@ namespace FootballManager.Api.Controllers;
 [ApiController]
 [ApiVersion(Versions.V1)]
 [Route("api/v{version:apiVersion}/[controller]")]
-public class MatchesController(IMatchesService matchesService, IMatchEditingService matchEditingService) : ControllerBase
+public class MatchesController(
+    IMatchesService matchesService, IMatchEditingService matchEditingService, IMatchPlayService matchPlayService) : ControllerBase
 {
     /// <summary>
     /// The user's season so far, read live from the running game: the record over competitive matches (overall, home
@@ -56,6 +58,23 @@ public class MatchesController(IMatchesService matchesService, IMatchEditingServ
     {
         var result = await matchEditingService.ChangeMatchAsync(request.Adapt<MatchChanges>(), apply, cancellationToken);
         return result.ToGetResult<MatchEdit, MatchEditResponse>(e => e.Adapt<MatchEditResponse>());
+    }
+
+    /// <summary>
+    /// Plays the user's match up to its next check and pauses it there: confirms the team and kicks off when it hasn't
+    /// started, stops at a goal, a red card, an interruption or the end of a period, and leaves the match once it's over.
+    /// 404 when there's no match to play.
+    /// </summary>
+    /// <param name="untilMinute">The match minute to stop at; left out, the next quarter of an hour.</param>
+    /// <param name="apply">False (the default) only says where the match stands; true plays it, once the user has agreed.</param>
+    [HttpPost("live/play")]
+    public async Task<Results<Ok<PlayedMatchResponse>, BadRequest, NotFound, ProblemHttpResult>> PlayLiveAsync(
+        [FromQuery] int? untilMinute = null,
+        [FromQuery] bool apply = false,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await matchPlayService.PlayAsync(untilMinute, apply, cancellationToken);
+        return result.ToGetResult<PlayedMatch, PlayedMatchResponse>(p => p.Adapt<PlayedMatchResponse>());
     }
 
     /// <summary>One match in depth: both teams' numbers, the goals, and the user's players with positions, roles and stats.</summary>

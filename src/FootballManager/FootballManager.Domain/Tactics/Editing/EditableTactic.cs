@@ -22,6 +22,11 @@ public class EditableTactic
     /// <summary>The substitutes' places, as many as the competition allows, in order (empty ones included).</summary>
     public List<BenchPlace> Bench { get; set; } = [];
 
-    /// <summary>Every first-team player, by FM id.</summary>
+    /// <summary>Every player the user can pick, by FM id: the first team's, and those of the club's other teams.</summary>
     public Dictionary<int, string> Squad { get; set; } = [];
+
+    /// <summary>
+    /// Those of the squad on loan at another club. The game lets them be picked, and then leaves them out of the match.
+    /// </summary>
+    public HashSet<int> OnLoanElsewhere { get; set; } = [];
 }
