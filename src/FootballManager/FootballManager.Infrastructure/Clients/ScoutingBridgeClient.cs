@@ -252,6 +252,7 @@ internal sealed class ScoutingBridgeClient(
             }
 
             page.Shortlist = selected?.DisplayString;
+            page.ShortlistSize = selected?.Adapt<Shortlist>().Players;
             return page;
         }
         finally

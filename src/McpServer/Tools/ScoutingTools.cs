@@ -81,7 +81,9 @@ public static class ScoutingTools
         int? limit = null,
         [Description("With source 'shortlist', the list's name, as shown by get_scouting. Omit to read the selected " +
                      "list. The result names the list that was read, and the previous dropdown selection is restored " +
-                     "after a switch. Switching lists requires being outside a match.")]
+                     "after a switch. Switching lists requires being outside a match. If shortlistSize (dropdown count) " +
+                     "exceeds total (table rows before limit), the game table doesn't expose every entry. Absence from " +
+                     "those rows cannot rule out shortlist membership.")]
         string? shortlist = null)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");

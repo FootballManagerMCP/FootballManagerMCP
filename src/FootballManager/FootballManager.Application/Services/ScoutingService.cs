@@ -143,6 +143,7 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
             {
                 Source = source,
                 Shortlist = page.Shortlist,
+                ShortlistSize = page.ShortlistSize,
                 Focus = focus,
                 Pool = focus is null ? null : pool,
                 Search = page.Search,

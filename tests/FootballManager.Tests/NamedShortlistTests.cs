@@ -44,6 +44,27 @@ public class NamedShortlistTests
     }
 
     [Fact]
+    public async Task The_dropdown_count_is_independent_of_table_size_and_limit()
+    {
+        _game.GetPlayersAsync(ScoutingSource.Shortlist, null, FocusPool.Recommended,
+                Arg.Any<IReadOnlyCollection<AttributeDefinition>>(), false, false, null, default, "Latéraux")
+            .Returns(new ScoutedPlayerPage
+            {
+                Shortlist = "Latéraux",
+                ShortlistSize = 3,
+                Total = 2,
+                Players = [new ScoutedPlayer { Id = 1, Name = "Alex" }, new ScoutedPlayer { Id = 2, Name = "Robin" }]
+            });
+
+        var result = await _scouting.GetPlayersAsync(ScoutingSource.Shortlist, limit: 1, shortlist: "Latéraux");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(3, result.Value.ShortlistSize);
+        Assert.Equal(2, result.Value.Total);
+        Assert.Single(result.Value.Players);
+    }
+
+    [Fact]
     public async Task A_name_is_only_allowed_with_the_shortlist_source()
     {
         var result = await _scouting.GetPlayersAsync(ScoutingSource.Search, shortlist: "Defense");

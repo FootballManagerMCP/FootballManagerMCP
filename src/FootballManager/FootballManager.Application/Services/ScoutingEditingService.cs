@@ -616,6 +616,12 @@ public class ScoutingEditingService(IScoutingEditorGameClient editor, IScoutingG
 
         var index = add.Children.FindIndex(child => GameNames.Normalise(child.Label) == GameNames.Normalise(shortlist));
 
+        if (index < 0 && ShortlistNames.Resolve(lists, shortlist, "shortlist").IsSuccess)
+        {
+            return Result.Fail<List<int>>(new ValidationError("shortlist",
+                [$"The game offers no action to add this player to '{shortlist}'. He may already be on that shortlist."]));
+        }
+
         return index < 0
             ? Result.Fail<List<int>>(new ValidationError("shortlist",
                 [$"No shortlist called '{shortlist}' to add him to: the game offers {string.Join(", ", add.Children.Select(child => $"'{child.Label}'"))}."]))
