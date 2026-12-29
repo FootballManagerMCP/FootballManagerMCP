@@ -11,8 +11,8 @@ public static class ScoutingTools
     [Description("Get the user's player recruitment set-up from their running Football Manager 27 save, read live from " +
                  "the game: how many players the scouting centre recommends (and how many highly), reports still being " +
                  "written, how many players the shortlists hold and how many the club's scouting knows; the user's " +
-                 "shortlists (name, size, the default one, the one the shortlist screen shows, which get_scouted_players " +
-                 "reads); the season's scouting budget " +
+                 "shortlists (name, size, the default one, the one the shortlist screen shows). Use these names with " +
+                 "get_scouted_players to read a specific shortlist; the season's scouting budget " +
                  "with what's been spent this season and this month, what's left and the share spent (in pounds " +
                  "sterling for raw numeric fields, with display fields in the game's configured currency when available); " +
                  "the club's scouts with " +
@@ -55,7 +55,7 @@ public static class ScoutingTools
     public static async Task<string> GetScoutedPlayers(
         IHttpClientFactory httpFactory,
         [Description("Which list: 'recommendations' (the scouting centre's, across every focus), 'shortlist' (the " +
-                     "user's shortlist), 'focus' (one recruitment focus's players; needs focusId) or 'search' (the game's " +
+                     "current or named shortlist), 'focus' (one recruitment focus's players; needs focusId) or 'search' (the game's " +
                      "player search results, in the search screen's order; often hundreds of players, mostly unscouted).")]
         string source = "recommendations",
         [Description("The recruitment focus's id, from get_scouting. Only with source 'focus'.")]
@@ -78,7 +78,13 @@ public static class ScoutingTools
         bool includeReport = false,
         [Description("At most this many players (1-200). The search reads its first 50 by default (about a second " +
                      "per 30 players); the other lists are short and come whole unless this is set.")]
-        int? limit = null)
+        int? limit = null,
+        [Description("With source 'shortlist', the list's name, as shown by get_scouting. Omit to read the selected " +
+                     "list. The result names the list that was read, and the previous dropdown selection is restored " +
+                     "after a switch. Switching lists requires being outside a match. If shortlistSize (dropdown count) " +
+                     "exceeds total (table rows before limit), the game table doesn't expose every entry. Absence from " +
+                     "those rows cannot rule out shortlist membership.")]
+        string? shortlist = null)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
 
@@ -88,7 +94,8 @@ public static class ScoutingTools
                     $"&includeAttributes={includeAttributes.ToString().ToLowerInvariant()}" +
                     $"&includeHidden={includeHidden.ToString().ToLowerInvariant()}" +
                     $"&includeReport={includeReport.ToString().ToLowerInvariant()}" +
-                    (limit is { } max ? $"&limit={max}" : string.Empty);
+                    (limit is { } max ? $"&limit={max}" : string.Empty) +
+                    (shortlist is not null ? $"&shortlist={Uri.EscapeDataString(shortlist)}" : string.Empty);
 
         var response = await http.GetAsync($"/api/v1/scouting/players?{query}");
         return await response.ReadContentOrError();
@@ -353,8 +360,7 @@ public static class ScoutingTools
                  "then adds players to it by name. By default a dry run that checks the name (1 to 100 characters, not " +
                  "already a shortlist's) and lists the user's shortlists; call again with apply=true once the user has " +
                  "agreed. The game only makes it while its shortlist screen is open: ask the user to open that screen " +
-                 "first. Renaming, deleting and switching the list the shortlist screen shows aren't covered yet. " +
-                 "Refused while a match is being played.")]
+                 "first. Refused while a match is being played.")]
     public static async Task<string> CreateShortlist(
         IHttpClientFactory httpFactory,
         [Description("The new shortlist's name.")]
@@ -367,6 +373,43 @@ public static class ScoutingTools
         var response = await http.PostAsJsonAsync(
             $"/api/v1/scouting/shortlists?apply={apply.ToString().ToLowerInvariant()}",
             new { name });
+
+        return await response.ReadContentOrError();
+    }
+
+    [McpServerTool(Name = "select_shortlist")]
+    [Description("Switch the game's shortlist dropdown to the named list. Use get_scouting to find the list names. " +
+                 "For a one-off read that restores the current selection, use get_scouted_players with the shortlist name. " +
+                 "Refused while a match is being played.")]
+    public static async Task<string> SelectShortlist(
+        IHttpClientFactory httpFactory,
+        [Description("The shortlist's name.")]
+        string name,
+        [Description("False (the default) only checks the name. True changes the selection once the user has agreed.")]
+        bool apply = false)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.PutAsJsonAsync(
+            $"/api/v1/scouting/shortlists/selection?apply={apply.ToString().ToLowerInvariant()}",
+            new { name });
+
+        return await response.ReadContentOrError();
+    }
+
+    [McpServerTool(Name = "delete_shortlist")]
+    [Description("Delete a named shortlist and all entries on that list in the running game. The default shortlist " +
+                 "cannot be deleted. Dry run first and only apply after the user explicitly confirms this deletion. " +
+                 "Refused while a match is being played.")]
+    public static async Task<string> DeleteShortlist(
+        IHttpClientFactory httpFactory,
+        [Description("The shortlist's name.")]
+        string name,
+        [Description("False (the default) only checks the name. True permanently deletes the list after explicit confirmation.")]
+        bool apply = false)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.DeleteAsync(
+            $"/api/v1/scouting/shortlists?name={Uri.EscapeDataString(name)}&apply={apply.ToString().ToLowerInvariant()}");
 
         return await response.ReadContentOrError();
     }

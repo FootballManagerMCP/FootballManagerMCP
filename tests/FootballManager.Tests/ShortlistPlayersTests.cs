@@ -53,7 +53,7 @@ public class ShortlistPlayersTests
         var changes = (await _editing.ShortlistPlayersAsync([1, 2], SoonToBeFree, ShortlistDuration.Indefinitely, null, apply: false)).Value;
 
         Assert.Equal(1, Assert.Single(changes.Players).PlayerId);
-        Assert.Contains("No shortlist called", Assert.Single(changes.Skipped).Reason);
+        Assert.Contains("may already be on that shortlist", Assert.Single(changes.Skipped).Reason);
     }
 
     [Fact]

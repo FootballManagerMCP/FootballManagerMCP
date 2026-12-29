@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json;
+using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
@@ -47,21 +50,136 @@ internal sealed class ScoutingBridgeClient(
 
     public async Task<List<Shortlist>> GetShortlistsAsync(CancellationToken cancellationToken = default)
     {
-        var lists = await bridge.GetRecordAsync<BridgeShortlistsDto>(
-            BridgeQuery.FromHuman()
-                .WithHumanAndTeam()
-                .Context(ScoutingConstants.PlayerRecruitment, true)
-                .Props([ScoutingConstants.Shortlists, ScoutingConstants.SelectedShortlist]),
-            cancellationToken);
+        var lists = await ShortlistStateAsync(cancellationToken);
+        var selected = lists.Selected?.Index;
 
-        var selected = lists.Values.Selected?.Index;
-
-        return (lists.Values.Shortlists ?? []).Select(list =>
+        return (lists.Shortlists ?? []).Select(list =>
         {
             var shortlist = list.Adapt<Shortlist>();
-            shortlist.IsSelected = list.Index == selected;
+            shortlist.IsSelected = selected.HasValue && list.Index == selected;
             return shortlist;
         }).ToList();
+    }
+
+    public async Task SelectShortlistAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var state = await ShortlistStateAsync(cancellationToken);
+        await SelectShortlistAsync(FindShortlist(state, name), cancellationToken);
+    }
+
+    public async Task DeleteShortlistAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var state = await ShortlistStateAsync(cancellationToken);
+        var target = FindShortlist(state, name);
+
+        if (target.IsDefault != false)
+        {
+            throw new GameRejectedException("The default shortlist can't be deleted.");
+        }
+
+        var previous = PreviousShortlist(state, target);
+
+        try
+        {
+            if (previous is not null)
+            {
+                await SelectShortlistAsync(target, cancellationToken);
+            }
+
+            var ready = await ShortlistStateAsync(cancellationToken);
+            if (ready.Selected?.DisplayString != name || ready.Selected?.IsDefault != false)
+            {
+                throw new GameRejectedException($"The game didn't select the shortlist '{name}' for deletion.");
+            }
+
+            await bridge.WriteAsync<JsonElement>(
+                BridgeQuery.FromHuman().Base(ScoutingConstants.Manager)
+                    .ToWrite("/native", ("event", ScoutingConstants.DeleteShortlistConfirmedEvent), ("data", "null"), ("template", "none")),
+                cancellationToken);
+
+            var after = await ShortlistStateAsync(cancellationToken);
+            if (after.Shortlists?.Any(list => list.DisplayString == name) == true)
+            {
+                throw new GameRejectedException($"The game didn't delete the shortlist '{name}'.");
+            }
+        }
+        finally
+        {
+            await RestoreShortlistAsync(previous);
+        }
+    }
+
+    private static BridgeQuery OnShortlists() =>
+        BridgeQuery.FromHuman().WithHumanAndTeam().Context(ScoutingConstants.PlayerRecruitment, true);
+
+    private async Task<BridgeShortlistsDto> ShortlistStateAsync(CancellationToken cancellationToken)
+    {
+        var state = await bridge.GetRecordAsync<BridgeShortlistsDto>(
+            OnShortlists().Props([ScoutingConstants.Shortlists, ScoutingConstants.SelectedShortlist]), cancellationToken);
+        return state.Values;
+    }
+
+    private static BridgeShortlistDto FindShortlist(BridgeShortlistsDto state, string name)
+    {
+        var matches = (state.Shortlists ?? []).Where(list => list.DisplayString == name).ToList();
+        if (matches.Count != 1 || !matches[0].Index.HasValue)
+        {
+            throw new GameRejectedException($"The game didn't identify a unique shortlist called '{name}'.");
+        }
+
+        return matches[0];
+    }
+
+    private static string? PreviousShortlist(BridgeShortlistsDto state, BridgeShortlistDto target)
+    {
+        if (state.Selected?.Index == target.Index)
+        {
+            return null;
+        }
+
+        var name = state.Selected?.DisplayString;
+        if (name is null || FindShortlist(state, name).Index != state.Selected?.Index)
+        {
+            throw new GameRejectedException("The game didn't identify the current shortlist to restore it afterwards.");
+        }
+
+        return name;
+    }
+
+    private async Task RestoreShortlistAsync(string? name)
+    {
+        if (name is null)
+        {
+            return;
+        }
+
+        // Deleting a list renumbers the remaining entries. Resolve the saved name again instead of reusing its index.
+        // Restore the UI even if the request was cancelled after the dropdown changed.
+        var state = await ShortlistStateAsync(CancellationToken.None);
+        await SelectShortlistAsync(FindShortlist(state, name), CancellationToken.None);
+    }
+
+    private async Task SelectShortlistAsync(BridgeShortlistDto target, CancellationToken cancellationToken)
+    {
+        var index = target.Index ?? throw new GameRejectedException("The shortlist has no dropdown index.");
+        // The dropdown sets the selected record, then sends a separate event to rebuild its player table.
+        await bridge.WriteAsync<JsonElement>(
+            OnShortlists().ToWrite("/set", ("path", ScoutingConstants.SelectedShortlist),
+                ("value", $"@{ScoutingConstants.Shortlists}[Index={index.ToString(CultureInfo.InvariantCulture)}]")),
+            cancellationToken);
+        await bridge.WriteAsync<JsonElement>(
+            InSearch(BridgeQuery.FromHuman(), ScoutingConstants.ShortlistSearch)
+                .Base(ScoutingConstants.PersonSearchRecord)
+                .WithHumanAndTeam()
+                .ToWrite("/native", ("event", ScoutingConstants.SelectShortlistEvent),
+                    ("data", JsonSerializer.Serialize(new { Index = index })), ("template", "none")),
+            cancellationToken);
+
+        var after = await ShortlistStateAsync(cancellationToken);
+        if (after.Selected?.Index != index || after.Selected.DisplayString != target.DisplayString)
+        {
+            throw new GameRejectedException($"The game didn't select the shortlist '{target.DisplayString}'.");
+        }
     }
 
     public async Task<ScoutingBudget> GetBudgetAsync(CancellationToken cancellationToken = default)
@@ -104,7 +222,54 @@ internal sealed class ScoutingBridgeClient(
         bool includeAbility,
         bool includeReport,
         int? take = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? shortlist = null)
+    {
+        if (source != ScoutingSource.Shortlist)
+        {
+            return await GetCurrentPlayersAsync(source, focusId, pool, attributes, includeAbility, includeReport, take, cancellationToken);
+        }
+
+        var state = await ShortlistStateAsync(cancellationToken);
+        var target = shortlist is null ? state.Selected : FindShortlist(state, shortlist);
+        var previous = target is null ? null : PreviousShortlist(state, target);
+
+        try
+        {
+            if (previous is not null && target is not null)
+            {
+                await SelectShortlistAsync(target, cancellationToken);
+            }
+
+            var page = await GetCurrentPlayersAsync(source, focusId, pool, attributes, includeAbility, includeReport, take, cancellationToken);
+            var selected = (await ShortlistStateAsync(cancellationToken)).Selected;
+
+            // The player table is read separately from the dropdown. If the selection changed, the page can't be
+            // attributed to either shortlist with confidence.
+            if (selected?.Index != target?.Index || selected?.DisplayString != target?.DisplayString)
+            {
+                throw new GameRejectedException("The selected shortlist changed while its players were being read. Try again.");
+            }
+
+            page.Shortlist = selected?.DisplayString;
+            page.ShortlistSize = selected?.Adapt<Shortlist>().Players;
+            return page;
+        }
+        finally
+        {
+            await RestoreShortlistAsync(previous);
+        }
+    }
+
+    private async Task<ScoutedPlayerPage> GetCurrentPlayersAsync(
+        ScoutingSource source,
+        int? focusId,
+        FocusPool pool,
+        IReadOnlyCollection<AttributeDefinition> attributes,
+        bool includeAbility,
+        bool includeReport,
+        int? take,
+        CancellationToken cancellationToken)
     {
         var query = List(source, focusId, pool).WithHumanAndTeam().Props(PlayerPaths(attributes, includeAbility, includeReport));
 

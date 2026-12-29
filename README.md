@@ -78,12 +78,14 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `get_data_hub` | The Data Hub team analysis: General Performance, Team Attacking and Team Defending stats against the league average, and the analyst's key findings |
 | Scouting | `get_scouting` | Your recruitment set-up: scouts, focuses, budget |
 | | `get_player` | One player's profile (bio, footedness, traits, career totals, season numbers, contract, attributes, scout report) while respecting fog of war |
-| | `get_scouted_players` | Players from a scouting list (recommendations, shortlist, a focus, the player search) |
+| | `get_scouted_players` | Players from a scouting list (recommendations, the selected or a named shortlist, a focus, the player search) |
 | | `run_player_search` | Runs the game's player search with filters (age, positions, grade, quick filters, interest) |
 | | `create_recruitment_focus` / `remove_recruitment_focus` | Adds or removes a recruitment focus |
 | | `scout_player` / `shortlist_player` | Sends a scout to watch a player; adds a player to one of your shortlists (by name) or takes him off |
 | | `shortlist_players` | Adds up to 50 players at once to one of your shortlists (by name) |
 | | `create_shortlist` | Makes a new named shortlist, e.g. for players found with `get_competition_stats` |
+| | `select_shortlist` | Switches the shortlist dropdown to a named list |
+| | `delete_shortlist` | Deletes a named shortlist other than the default |
 | | `scout_team` | Sends scouts to watch every player of a team, one assignment each |
 | Recruitment | `get_competitions` | The leagues whose stats screens can be read: yours, and those the game plays out on your continent, with their reputation |
 | | `get_competition_stats` | A league's players ranked by any stat of its stats screen (xG, tackles won, passes completed, headers won, saves...), filtered by position, age and minutes, each cross-checked with your scouting and his contract |
@@ -112,7 +114,7 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
   request at a time, so nothing else reads or writes while another team is the current one.
 - **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
-  `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`,
+  `shortlist_players`, `create_shortlist`, `select_shortlist`, `delete_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`,
   `change_match`, `continue_game`, `set_set_pieces`) only check and describe the change unless they're called with `apply: true`. Their
   descriptions tell the AI to ask you before applying.
 - **Answers to messages, changes to a match, Continue and set pieces wait for your yes.** `answer_message`,

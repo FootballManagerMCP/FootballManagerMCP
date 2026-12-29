@@ -2,6 +2,7 @@ using FluentResults;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
+using FootballManager.Application.Text;
 using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
 
@@ -25,7 +26,8 @@ public interface IScoutingService
         bool includeHidden = false,
         bool includeReport = false,
         int? limit = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? shortlist = null);
 }
 
 public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameClient searchClient) : IScoutingService
@@ -53,7 +55,8 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         bool includeHidden = false,
         bool includeReport = false,
         int? limit = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? shortlist = null)
     {
         if (source == ScoutingSource.Focus && focusId is null)
         {
@@ -63,6 +66,11 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         if (source != ScoutingSource.Focus && focusId is not null)
         {
             return Fail("focusId", "A focus id only goes with the focus source.");
+        }
+
+        if (source != ScoutingSource.Shortlist && shortlist is not null)
+        {
+            return Fail("shortlist", "A shortlist name only goes with the shortlist source.");
         }
 
         if (limit is < 1 or > MaxLimit)
@@ -106,10 +114,22 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
                 }
             }
 
+            if (shortlist is not null)
+            {
+                var lists = await gameClient.GetShortlistsAsync(cancellationToken);
+                var named = ShortlistNames.Resolve(lists, shortlist, "shortlist");
+                if (named.IsFailed)
+                {
+                    return Result.Fail<ScoutedPlayerList>(named.Errors);
+                }
+
+                shortlist = named.Value.Name;
+            }
+
             // The search is read a page at a time, in its own order; the other lists are short, sorted whole, then cut.
             var take = source == ScoutingSource.Search ? limit ?? DefaultSearchLimit : (int?)null;
             var page = await gameClient.GetPlayersAsync(
-                source, focusId, pool, attributes, includeHidden, includeReport, take, cancellationToken);
+                source, focusId, pool, attributes, includeHidden, includeReport, take, cancellationToken, shortlist);
 
             if (page.Search is not null)
             {
@@ -122,6 +142,8 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
             return Result.Ok(new ScoutedPlayerList
             {
                 Source = source,
+                Shortlist = page.Shortlist,
+                ShortlistSize = page.ShortlistSize,
                 Focus = focus,
                 Pool = focus is null ? null : pool,
                 Search = page.Search,
@@ -133,6 +155,10 @@ public class ScoutingService(IScoutingGameClient gameClient, IPlayerSearchGameCl
         catch (GameUnavailableException exception)
         {
             return Result.Fail<ScoutedPlayerList>(new GameUnavailableError(exception.Message));
+        }
+        catch (GameRejectedException exception)
+        {
+            return Fail("game", exception.Message);
         }
     }
 

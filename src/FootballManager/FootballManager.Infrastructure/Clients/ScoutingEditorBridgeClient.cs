@@ -31,6 +31,7 @@ internal sealed class ScoutingEditorBridgeClient(
     private static readonly TimeSpan SettlePoll = TimeSpan.FromMilliseconds(200);
 
     private const int MaxStarSteps = 20;
+    private const int PlayerListsAtOnce = 3;
 
     // What a write needs to know of a player, and shows of him after.
     private static readonly string[] PlayerFlags =
@@ -308,28 +309,37 @@ internal sealed class ScoutingEditorBridgeClient(
     private async Task<Dictionary<int, ScoutedPlayer>> FindInAsync(
         IReadOnlyCollection<int> playerIds, List<(string Path, int? SearchType)> lists, CancellationToken cancellationToken)
     {
-        var reads = lists.Select(list => bridge.GetListAsync<BridgeScoutedPlayerDto>(
-            ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), list.SearchType)
-                .List(list.Path)
-                .WithHumanAndTeam()
-                .Props(PlayerFlags),
-            cancellationToken,
-            gapsExpected: true)).ToList();
-
-        await Task.WhenAll(reads);
-
         var wanted = playerIds.ToHashSet();
         var found = new Dictionary<int, ScoutedPlayer>();
 
-        for (var i = 0; i < lists.Count; i++)
+        // Each focus contributes three lists. With many focus lists bound at once the game can return an incomplete
+        // focus list, so even a valid focus id may fail to resolve.
+        foreach (var batch in lists.Chunk(PlayerListsAtOnce))
         {
-            foreach (var player in (await reads[i]).Items)
+            var pages = await Task.WhenAll(batch.Select(list => bridge.GetListAsync<BridgeScoutedPlayerDto>(
+                ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), list.SearchType)
+                    .List(list.Path)
+                    .WithHumanAndTeam()
+                    .Props(PlayerFlags),
+                cancellationToken,
+                gapsExpected: true)));
+
+            for (var i = 0; i < batch.Length; i++)
             {
-                if (player.Values.Id is { } id && wanted.Contains(id) && !found.ContainsKey(id))
+                foreach (var player in pages[i].Items)
                 {
-                    _players[id] = new PlayerPlace(GameConstants.HumanRoot, $"{lists[i].Path}[{GameConstants.UniqueId}={Format(id)}]", lists[i].SearchType);
-                    found[id] = player.Values.Adapt<ScoutedPlayer>();
+                    if (player.Values.Id is { } id && wanted.Contains(id) && !found.ContainsKey(id))
+                    {
+                        var list = batch[i];
+                        _players[id] = new PlayerPlace(GameConstants.HumanRoot, $"{list.Path}[{GameConstants.UniqueId}={Format(id)}]", list.SearchType);
+                        found[id] = player.Values.Adapt<ScoutedPlayer>();
+                    }
                 }
+            }
+
+            if (found.Count == wanted.Count)
+            {
+                break;
             }
         }
 
