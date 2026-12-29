@@ -27,6 +27,7 @@ internal static class LiveSquad
             }
 
             player.Condition = record.Condition;
+            player.IsInjured = record.InjuryType > 0;
             player.MinuteOn = record.CameOnMinute > 0 ? record.CameOnMinute : null;
             player.MinuteOff = record.CameOffMinute > 0 ? record.CameOffMinute : null;
         }
@@ -44,6 +45,13 @@ internal static class LiveSquad
             .Where(player => player.IsSub == true && player.Id is { } id && !played.Contains(id))
             .ToList()
             .Adapt<List<LiveMatchSubstitute>>(config ?? TypeAdapterConfig.GlobalSettings);
+    }
+
+    /// <summary>The user's players hurt in the match; null when the game doesn't say.</summary>
+    public static int? Injured(IEnumerable<BridgeMatchPlayerDto> named, int? teamId)
+    {
+        var known = Ours(named, teamId).Where(player => player.InjuryType is not null).ToList();
+        return known.Count > 0 ? known.Count(player => player.InjuryType > 0) : null;
     }
 
     private static IEnumerable<BridgeMatchPlayerDto> Ours(IEnumerable<BridgeMatchPlayerDto> named, int? teamId)

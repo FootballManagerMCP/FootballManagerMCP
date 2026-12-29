@@ -12,20 +12,28 @@ namespace FootballManager.Infrastructure.Clients;
 // release.
 internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabulary) : ISquadGameClient
 {
+    public Task<List<ClubTeam>> GetClubTeamsAsync(CancellationToken cancellationToken = default)
+    {
+        return ClubTeams.ReadAsync(bridge, cancellationToken);
+    }
+
     public async Task<Squad> GetSquadAsync(
         IReadOnlyCollection<AttributeDefinition> attributes,
         bool includeAbility,
         bool includeStats,
         bool includeContract,
+        ClubTeam? team = null,
         CancellationToken cancellationToken = default)
     {
+        // The user's own team is read as theirs; the others through the club.
+        var other = team is { IsUsersTeam: false } ? team : null;
+
         var humanTask = bridge.GetRecordAsync<BridgeHumanDto>(
             BridgeQuery.FromHuman().Props([GameConstants.TeamName, GameConstants.ClubId]), cancellationToken);
 
         var statusKeysTask = vocabulary.StatusKeysAsync(cancellationToken);
         var ineligibilityKeysTask = vocabulary.IneligibilityKeysAsync(cancellationToken);
-        var squadTask = bridge.GetSquadAsync<BridgePlayerDto>(
-            PlayerPaths(attributes, includeAbility, includeStats), cancellationToken);
+        var squadTask = PlayersAsync<BridgePlayerDto>(other, PlayerPaths(attributes, includeAbility, includeStats), cancellationToken);
         var registrationTask = bridge.GetListAsync<BridgeSquadRegistrationDto>(
             BridgeQuery.FromHuman()
                 .List(GameConstants.SquadRegistrationComps)
@@ -48,26 +56,42 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
             .AddParameters(MappingConfig.IneligibilityKeysParameter, await ineligibilityKeysTask)
             .AdaptToType<List<Player>>();
 
-        EnrichOwnershipAndRegistrations(human.Values.ClubId, squad.Items, players, registrationComps);
+        EnrichOwnershipAndRegistrations(human.Values.ClubId, squad.Items, players, registrationComps, isFirstTeam: other is null);
 
         if (includeContract)
         {
-            await AddContractsAsync(players, cancellationToken);
+            await AddContractsAsync(players, other, cancellationToken);
         }
 
         return new Squad
         {
-            TeamName = human.Values.TeamName ?? string.Empty,
+            TeamName = (other is null ? human.Values.TeamName : other.Name) ?? string.Empty,
             Players = players,
             Registrations = registrationComps.Adapt<List<CompetitionRegistration>>()
         };
+    }
+
+    // The players of the user's team, or of another of the club's.
+    private Task<BridgeListDto<TValues>> PlayersAsync<TValues>(
+        ClubTeam? other, IEnumerable<string> paths, CancellationToken cancellationToken, bool gapsExpected = false) where TValues : new()
+    {
+        return other is null
+            ? bridge.GetSquadAsync<TValues>(paths, cancellationToken, gapsExpected)
+            : bridge.GetListAsync<TValues>(
+                BridgeQuery.FromHuman()
+                    .List($"{TacticConstants.ClubTeamPath(other.Index)}.{TacticConstants.PlayersFromTeam}")
+                    .WithHumanAndTeam()
+                    .Props(paths),
+                cancellationToken,
+                gapsExpected);
     }
 
     private static void EnrichOwnershipAndRegistrations(
         int? ownClubId,
         List<BridgeRecordDto<BridgePlayerDto>> items,
         List<Player> players,
-        List<BridgeSquadRegistrationDto> registrationComps)
+        List<BridgeSquadRegistrationDto> registrationComps,
+        bool isFirstTeam)
     {
         var compSets = registrationComps
             .Select(comp => (
@@ -101,11 +125,13 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
             foreach (var comp in compSets)
             {
+                // A first-team player on neither list needs no registration (young enough, say). In the other teams it
+                // only means nobody has considered them, so nothing is said.
                 RegistrationStatus? status = comp.Registered.Contains(sourceIndex)
                     ? RegistrationStatus.Registered
                     : comp.Unregistered.Contains(sourceIndex)
                         ? RegistrationStatus.Unregistered
-                        : !isDifferentClub && !player.IsLoanedOut && player.TrialUntil is null
+                        : isFirstTeam && !isDifferentClub && !player.IsLoanedOut && player.TrialUntil is null
                             ? RegistrationStatus.Exempt
                             : null;
 
@@ -124,10 +150,10 @@ internal sealed class SquadBridgeClient(GameBridge bridge, GameVocabulary vocabu
 
     // The contracts come in a read of their own, matched to the players by id: they'd otherwise mix with the attribute
     // bounds a player's record collects by name.
-    private async Task AddContractsAsync(List<Player> players, CancellationToken cancellationToken)
+    private async Task AddContractsAsync(List<Player> players, ClubTeam? other, CancellationToken cancellationToken)
     {
-        var contracts = (await bridge.GetSquadAsync<BridgeSquadContractDto>(
-                ContractConstants.SquadProperties, cancellationToken, gapsExpected: true))
+        var contracts = (await PlayersAsync<BridgeSquadContractDto>(
+                other, ContractConstants.SquadProperties, cancellationToken, gapsExpected: true))
             .Items
             .Select(item => item.Values)
             .Where(contract => contract.Id is not null)

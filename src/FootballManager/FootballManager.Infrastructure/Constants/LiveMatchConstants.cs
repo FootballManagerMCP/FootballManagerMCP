@@ -59,8 +59,14 @@ internal static class LiveMatchConstants
     public static readonly string[] MatchPlayerProperties =
     [
         GameConstants.UniqueId, MatchPlayerName, MatchPlayerClubId, MatchPlayerIsSub, MatchPlayerCondition,
-        MatchPlayerCameOn, MatchPlayerCameOff
+        MatchPlayerCameOn, MatchPlayerCameOff, MatchPlayerInjury
     ];
+
+    public static readonly string[] MatchPlayerInjuryProperties = [GameConstants.UniqueId, MatchPlayerClubId, MatchPlayerInjury];
+
+    // Whether he was hurt in the match: 0 for unhurt, 1 seen for a knock with the player asking to come off. The person's own
+    // record says nothing of it before the match is over.
+    public const string MatchPlayerInjury = "player.MatchInjuryType";
 
     // His minutes on and off as the match record keeps them, 0 for none.
     public const string MatchPlayerCameOn = "player.CameOnMinute";

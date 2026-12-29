@@ -1211,7 +1211,7 @@ public class MappingConfig
             .Map(dest => dest.RedCard, src => src.RedCardedInMatch == true)
             .Map(dest => dest.Rating, src => src.TotalRating > 0 ? src.TotalRating : null)
             .Map(dest => dest.Stats, src => src)
-            .Ignore(dest => dest.Condition!, dest => dest.MinuteOn!, dest => dest.MinuteOff!);
+            .Ignore(dest => dest.Condition!, dest => dest.MinuteOn!, dest => dest.MinuteOff!, dest => dest.IsInjured);
 
         config.NewConfig<BridgeMatchPlayerDto, LiveMatchSubstitute>()
             .Map(dest => dest.PlayerId, src => src.Id)

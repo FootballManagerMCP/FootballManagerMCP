@@ -22,11 +22,11 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
     // Endpoints that change the game, or what it runs; and those of them whose dryRun=true only describes the change
     // (/set has no dry run: it always writes).
     private static readonly HashSet<string> WritePaths =
-        ["/set", "/event", "/native", "/move", "/pick", "/substitute", "/match-instruction", "/match-tactics-screen", "/load",
-         "/quit", "/continue"];
+        ["/set", "/event", "/native", "/move", "/pick", "/substitute", "/match-instruction", "/match-tactics-screen", "/match-playback",
+         "/load", "/quit", "/continue"];
     private static readonly HashSet<string> DryRunPaths =
-        ["/event", "/native", "/move", "/pick", "/substitute", "/match-instruction", "/match-tactics-screen", "/load", "/quit",
-         "/continue"];
+        ["/event", "/native", "/move", "/pick", "/substitute", "/match-instruction", "/match-tactics-screen", "/match-playback", "/load",
+         "/quit", "/continue"];
     private const string WriteHeader = "X-MCPFM-Write";
 
     // What /set may change during the user's match: the match tactic's mentality, as the match screen's dropdown does.
@@ -106,13 +106,14 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
                     + "During the user's match only (confirm=true, or dryRun=true): /substitute?off=<selection index>,...&on=<substitute's "
                     + "selection index 11-22>,... (paired in order, one confirm), /match-instruction?id=<teamInstructionId>&steps=<-4 to 4>, "
                     + "/match-tactics-screen (presses the match tactics screen's confirm button, which closes it), "
+                    + "/match-playback?playing=true|false (plays or pauses the match, if it isn't already), "
                     + "and /set?root=Match&base=Tactic&path=MentalityDropdown&value=@MentalityDropdownOptions[PropertyValue=<id>]; every "
                     + "other write is refused while a match is on. "
                     + "Investigation save: /session; /load and /quit (confirm=true, or dryRun=true) open it from the start screen and "
                     + "quit the game with it or the start screen loaded, never any other save. /load also needs supervised=true, "
                     + "someone watching the game: on FM 27.0.1 it has opened the most recent save instead (/session then warns). "
-                    + "Writes (/set, /event, /native, /move, /pick, /substitute, /match-instruction, /match-tactics-screen, /load, "
-                    + "/quit, /continue) are POST requests with the header X-MCPFM-Write: true, except dry runs (dryRun=true). "
+                    + "Writes (/set, /event, /native, /move, /pick, /substitute, /match-instruction, /match-tactics-screen, "
+                    + "/match-playback, /load, /quit, /continue) are POST requests with the header X-MCPFM-Write: true, except dry runs (dryRun=true). "
                     + "Continue: /continue (confirm=true, or dryRun=true) presses the Continue button as a click does; its state is "
                     + "/get?root=continue&props=State. "
                     + "Recording: /events?start=true[&interop=false][&writes=false][&ui=false][&data=true]|stop=true|clear=true, "
@@ -216,6 +217,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/substitute" => Json(() => SubstituteAsync(query)),
         "/match-instruction" => Json(() => StepMatchInstructionAsync(query)),
         "/match-tactics-screen" => Json(() => ConfirmMatchTacticsAsync(query)),
+        "/match-playback" => Json(() => SetMatchPlaybackAsync(query)),
         "/events" => Text(() => Events(query), "application/json; charset=utf-8"),
         "/squad" => Json(() => DataQueries.RunAsync(SquadQuery(query, null), AnswerTimeout(query), query["debug"] == "true")),
         "/player" => Json(() => DataQueries.RunAsync(
@@ -364,6 +366,24 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         }
 
         return await MatchTacticsScreen.ConfirmAsync(send);
+    }
+
+    private static async Task<string> SetMatchPlaybackAsync(NameValueCollection query)
+    {
+        var playing = query["playing"] switch
+        {
+            "true" => true,
+            "false" => false,
+            _ => throw new ArgumentException("Say what the match should do: playing=true (go on) or playing=false (pause).")
+        };
+        var send = query["dryRun"] != "true";
+
+        if (send)
+        {
+            await WriteGuard.EnsureMatchChangeAllowedAsync(query["confirm"] == "true");
+        }
+
+        return await MatchPlayback.SetAsync(playing, send, AnswerTimeout(query));
     }
 
     private static async Task<string> StepMatchInstructionAsync(NameValueCollection query)

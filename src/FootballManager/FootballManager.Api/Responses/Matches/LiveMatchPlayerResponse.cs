@@ -17,6 +17,9 @@ public class LiveMatchPlayerResponse
     /// <summary>His condition as the match goes, 0-100.</summary>
     public int? Condition { get; set; }
 
+    /// <summary>Hurt in this match, on the pitch or not; only sent when true.</summary>
+    public bool? IsInjured { get; set; }
+
     public bool? YellowCard { get; set; }
     public bool? RedCard { get; set; }
 

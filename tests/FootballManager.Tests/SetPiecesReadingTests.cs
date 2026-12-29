@@ -1,7 +1,5 @@
 using FootballManager.Domain.SetPieces;
 using FootballManager.Infrastructure.Clients;
-using FootballManager.Infrastructure.Mappings;
-using Mapster;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -11,7 +9,7 @@ public class SetPiecesReadingTests
 {
     public SetPiecesReadingTests()
     {
-        new MappingConfig().Register(TypeAdapterConfig.GlobalSettings);
+        SharedMappings.Register();
     }
 
     [Fact]

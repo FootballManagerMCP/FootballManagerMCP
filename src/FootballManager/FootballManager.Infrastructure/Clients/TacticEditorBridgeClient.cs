@@ -28,7 +28,7 @@ internal sealed class TacticEditorBridgeClient(
     private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan EventPoll = TimeSpan.FromMilliseconds(250);
 
-    private Task<BridgeListDto<BridgeRoleFitPlayerDto>>? _squad;
+    private Task<List<PickablePlayer>>? _squad;
 
     public async Task<TacticOptions> GetOptionsAsync(CancellationToken cancellationToken = default)
     {
@@ -80,19 +80,23 @@ internal sealed class TacticEditorBridgeClient(
         var settings = SettingsAsync(cancellationToken);
         var instructions = teamInstructionReader.ReadAsync(cancellationToken);
         var squad = SquadAsync(cancellationToken);
+        var human = bridge.GetRecordAsync<BridgeHumanDto>(BridgeQuery.FromHuman().Props([GameConstants.ClubId]), cancellationToken);
         var formationWithBall = FormationAsync(inPossession: true, cancellationToken);
         var formationWithoutBall = FormationAsync(inPossession: false, cancellationToken);
         var withBall = LineupAsync(inPossession: true, cancellationToken);
         var withoutBall = LineupAsync(inPossession: false, cancellationToken);
         var selection = SelectionAsync(cancellationToken);
 
-        await Task.WhenAll(keys, settings, instructions, squad, formationWithBall, formationWithoutBall, withBall, withoutBall, selection);
+        await Task.WhenAll(keys, settings, instructions, squad, human, formationWithBall, formationWithoutBall, withBall, withoutBall, selection);
 
         // The squad by database index, which is how the matchday squad's places name their players.
-        var byDatabaseIndex = (await squad).Items
-            .Where(player => player.Source?.Index is not null)
-            .GroupBy(player => player.Source!.Index!.Value)
-            .ToDictionary(group => group.Key, group => group.First().Values);
+        var byDatabaseIndex = (await squad)
+            .Where(player => player.DatabaseIndex is not null)
+            .GroupBy(player => player.DatabaseIndex!.Value)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        // Without a club of their own (a national team only), nobody is on loan from the user.
+        var ownClub = (await human).Values.ClubId is > 0 and var club ? club : (int?)null;
 
         var names = await keys;
         var current = await settings;
@@ -123,29 +127,26 @@ internal sealed class TacticEditorBridgeClient(
                     ? new BenchPlace { Index = place.Index!.Value, PlayerId = player.Id, PlayerName = player.Name }
                     : new BenchPlace { Index = place.Index!.Value })
                 .ToList(),
-            Squad = (await squad).Items
-                .Where(player => player.Values.Id is not null)
-                .GroupBy(player => player.Values.Id!.Value)
-                .ToDictionary(group => group.Key, group => group.First().Values.Name ?? string.Empty)
+            Squad = (await squad)
+                .GroupBy(player => player.Id)
+                .ToDictionary(group => group.Key, group => group.First().Name),
+            OnLoanElsewhere = (await squad)
+                .Where(player => ownClub is not null && player.ClubId is > 0 && player.ClubId != ownClub)
+                .Select(player => player.Id)
+                .ToHashSet()
         };
     }
 
     public async Task<List<RoleRating>> GetRolesAsync(
         int playerId, PitchPosition position, bool inPossession, CancellationToken cancellationToken = default)
     {
-        var squad = (await SquadAsync(cancellationToken)).Items;
-        var listIndex = squad.FindIndex(player => player.Values.Id == playerId);
-
-        if (listIndex < 0)
-        {
-            throw new GameRejectedException($"No first-team player has id {playerId}.");
-        }
+        var player = await PlayerAsync(playerId, cancellationToken);
 
         // The player's role table at the position, as the game's role fit screens read it.
         var answer = await bridge.GetListAsync<BridgeRoleFitPlayerDto>(
             BridgeQuery.FromHuman()
-                .List(TacticConstants.SquadPath)
-                .Index(listIndex)
+                .List($"{player.TeamPath}.{TacticConstants.PlayersFromTeam}")
+                .Index(player.ListIndex)
                 .Context(TacticConstants.PositionMask, PositionMasks.Of(position))
                 .Context(TacticConstants.InPossession, inPossession)
                 .WithHumanAndTeam()
@@ -326,13 +327,13 @@ internal sealed class TacticEditorBridgeClient(
 
     public async Task PickAsync(int index, int playerId, CancellationToken cancellationToken = default)
     {
-        // The plugin names a player by their place in the game's database.
-        var squad = (await SquadAsync(cancellationToken)).Items;
-        var listIndex = squad.FindIndex(p => p.Values.Id == playerId);
-        var player = (listIndex >= 0 ? squad[listIndex].Source?.Index : null)
-            ?? throw new GameRejectedException($"No first-team player has id {playerId}.");
+        // The plugin names a player by their place in the game's database, and its /pick finds the first team's.
+        var picked = await PlayerAsync(playerId, cancellationToken);
+        var player = picked.DatabaseIndex ?? throw new GameRejectedException($"The game holds no record of player {playerId}.");
 
-        if (index < LineupSize)
+        var isFirstTeam = picked.TeamPath == TacticConstants.TeamPath;
+
+        if (index < LineupSize && isFirstTeam)
         {
             await bridge.WriteAsync<JsonElement>(
                 BridgeQuery.Write("/pick", [("index", Format(index)), ("player", Format(player))]),
@@ -340,8 +341,9 @@ internal sealed class TacticEditorBridgeClient(
             return;
         }
 
-        // A bench place: the record the plugin's /pick builds for the eleven, sent through /native on the tactic from
-        // the team, with the player as the squad lists him and where he stands in the matchday squad now.
+        // A bench place, or a player of another of the club's teams, whom the game takes without moving them to the first
+        // team: the record the plugin's /pick builds, sent through /native on the user's tactic from the player's team,
+        // with the player as that team lists them and where they stand in the matchday squad now.
         var from = (await SelectionAsync(cancellationToken)).FirstOrDefault(place => place.Player?.Index == player)?.Index
                    ?? TacticConstants.OutsideMatchdaySquad;
 
@@ -350,7 +352,7 @@ internal sealed class TacticEditorBridgeClient(
             ["PropertyValue"] = TacticConstants.PickPlayerOption,
             ["DisplayValue"] = new Dictionary<string, object>
             {
-                ["player"] = $"@{TacticConstants.PlayersFromTeam}[{Format(listIndex)}]",
+                ["player"] = $"@{TacticConstants.PlayersFromTeam}[{Format(picked.ListIndex)}]",
                 ["PlayerTeamSelectionIndex"] = from,
                 ["Index"] = player,
                 ["StarRange"] = new Dictionary<string, object> { ["MaxValue"] = 0, ["MinValue"] = 0, ["IsScoutsOpinion"] = false },
@@ -360,11 +362,11 @@ internal sealed class TacticEditorBridgeClient(
 
         await bridge.WriteAsync<JsonElement>(
             BridgeQuery.FromHuman()
-                .Base(TacticConstants.TeamPath)
+                .Base(picked.TeamPath)
                 .Context(TacticConstants.TacticFlag, true)
                 .ToWrite("/native",
                     ("event", TacticConstants.PickPlayerEvent),
-                    ("field", $"Target:@{TacticConstants.TacticFromTeam}"),
+                    ("field", $"Target:@{(isFirstTeam ? TacticConstants.TacticFromTeam : TacticConstants.TacticFromClubTeam)}"),
                     ("data", data),
                     ("template", "none")),
             cancellationToken);
@@ -478,12 +480,43 @@ internal sealed class TacticEditorBridgeClient(
             cancellationToken);
     }
 
-    // The first team, with each player's place in the game's database (Source.Index), read once per request.
-    private Task<BridgeListDto<BridgeRoleFitPlayerDto>> SquadAsync(CancellationToken cancellationToken)
+    private async Task<PickablePlayer> PlayerAsync(int playerId, CancellationToken cancellationToken)
     {
-        return _squad ??= bridge.GetListAsync<BridgeRoleFitPlayerDto>(
-            BridgeQuery.FromHuman().List(TacticConstants.SquadPath).Props([GameConstants.UniqueId, GameConstants.Name]),
+        return (await SquadAsync(cancellationToken)).FirstOrDefault(player => player.Id == playerId)
+            ?? throw new GameRejectedException($"No player of the club has id {playerId}.");
+    }
+
+    // The first team, then the club's other teams, read once per request.
+    private Task<List<PickablePlayer>> SquadAsync(CancellationToken cancellationToken)
+    {
+        return _squad ??= ReadSquadAsync(cancellationToken);
+    }
+
+    private async Task<List<PickablePlayer>> ReadSquadAsync(CancellationToken cancellationToken)
+    {
+        var clubTeams = await ClubTeams.ReadAsync(bridge, cancellationToken);
+
+        // The other teams' players reach the tactic through the club's first team: only when that's the team the user has.
+        var others = clubTeams is [{ IsUsersTeam: true }, ..]
+            ? clubTeams.Skip(1).Select(team => TacticConstants.ClubTeamPath(team.Index))
+            : [];
+
+        var teams = await Task.WhenAll(others.Prepend(TacticConstants.TeamPath).Select(team => PlayersAsync(team, cancellationToken)));
+        return teams.SelectMany(players => players).ToList();
+    }
+
+    private async Task<List<PickablePlayer>> PlayersAsync(string teamPath, CancellationToken cancellationToken)
+    {
+        var players = await bridge.GetListAsync<BridgeRoleFitPlayerDto>(
+            BridgeQuery.FromHuman().List($"{teamPath}.{TacticConstants.PlayersFromTeam}").Props([GameConstants.UniqueId, GameConstants.Name, GameConstants.ClubId]),
             cancellationToken);
+
+        return players.Items
+            .Select((player, index) => (player, index))
+            .Where(row => row.player.Values.Id is not null)
+            .Select(row => new PickablePlayer(
+                teamPath, row.index, row.player.Source?.Index, row.player.Values.Id!.Value, row.player.Values.Name ?? string.Empty, row.player.Values.ClubId))
+            .ToList();
     }
 
     private async Task<TValues> ValuesAsync<TValues>(BridgeQuery query, CancellationToken cancellationToken) where TValues : new()

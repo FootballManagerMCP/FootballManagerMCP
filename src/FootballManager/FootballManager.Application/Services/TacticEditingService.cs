@@ -188,15 +188,22 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
         for (var i = 0; i < bench.Count; i++)
         {
-            if (!tactic.Squad.ContainsKey(bench[i]))
+            if (PickProblem(bench[i], tactic) is { } problem)
             {
-                add($"bench[{i}]", $"No first-team player has id {bench[i]} (get_squad lists their ids).");
+                add($"bench[{i}]", problem);
             }
             else if (starters.Contains(bench[i]))
             {
                 add($"bench[{i}]", $"{Name(tactic, bench[i])} starts: a starter can't be on the bench too.");
             }
         }
+    }
+
+    private static string? PickProblem(int playerId, EditableTactic tactic)
+    {
+        return !tactic.Squad.ContainsKey(playerId) ? $"No player of the club has id {playerId} (get_squad lists their ids)."
+            : tactic.OnLoanElsewhere.Contains(playerId) ? $"{Name(tactic, playerId)} is on loan at another club: the game would leave them out of the match."
+            : null;
     }
 
     private static void ValidateLineup(
@@ -227,9 +234,9 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             var change = lineup[i];
             var property = $"lineup[{i}]";
 
-            if (!tactic.Squad.ContainsKey(change.PlayerId))
+            if (PickProblem(change.PlayerId, tactic) is { } problem)
             {
-                add($"{property}.playerId", $"No first-team player has id {change.PlayerId} (get_squad lists their ids).");
+                add($"{property}.playerId", problem);
             }
 
             foreach (var inPossession in Phases)

@@ -14,6 +14,7 @@ internal static class GameConstants
     public const string TeamId = "Team.UniqueId";
     public const string ClubName = "Club.Name";
     public const string ClubId = "Club.UniqueId";
+    public const string ClubTeams = "Club.Teams";
 
     public const string UniqueId = "UniqueId";
     public const string Name = "Name";

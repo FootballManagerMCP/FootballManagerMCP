@@ -13,6 +13,7 @@ public interface ISquadService
         bool includeHidden = false,
         bool includeStats = false,
         bool includeContract = false,
+        int? teamId = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -23,6 +24,7 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
         bool includeHidden = false,
         bool includeStats = false,
         bool includeContract = false,
+        int? teamId = null,
         CancellationToken cancellationToken = default)
     {
         // Hidden values are never fetched unless asked for, so they can't leak into an answer by accident.
@@ -42,7 +44,18 @@ public class SquadService(ISquadGameClient gameClient) : ISquadService
 
         try
         {
-            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, includeContract, cancellationToken);
+            var teams = await gameClient.GetClubTeamsAsync(cancellationToken);
+            var team = teams.FirstOrDefault(candidate => candidate.Id == teamId);
+
+            if (teamId is not null && team is null)
+            {
+                return Result.Fail<Squad>(new ValidationError(
+                    nameof(teamId),
+                    [$"The club has no team {teamId}. Its teams: {string.Join(", ", teams.Select(known => $"{known.Id} {known.Name}"))}."]));
+            }
+
+            squad = await gameClient.GetSquadAsync(attributes, includeHidden, includeStats, includeContract, team, cancellationToken);
+            squad.ClubTeams = teams;
         }
         catch (GameUnavailableException exception)
         {
