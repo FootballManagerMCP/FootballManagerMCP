@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="../../src/Plugin/FootballManager.Plugin/Data/BridgeColour.cs" Link="BridgeColour.cs" />
   </ItemGroup>
 
   <ItemGroup>
