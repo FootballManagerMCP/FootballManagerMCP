@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentResults;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
@@ -18,7 +19,7 @@ public interface ITacticEditingService
 // Edits a tactic slot the way a user would in the game, in the game's order: switch to the slot, or create its tactic
 // when it's empty (from a style and both formations, as the game's tactic creator asks for), then style (which
 // resets the mentality and team instructions), mentality, team instructions, formations (which redo the lineup), and
-// last the lineup: picks, position moves, roles, player instructions. Each stage plans from what the game holds after
+// last the lineup: picks, position moves, roles, player instructions, marking targets. Each stage plans from what the game holds after
 // the one before, so a dry run can only plan what it can see. The first failed write stops the edit.
 public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditingService
 {
@@ -253,6 +254,8 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
                 ValidateInstructions(change.Instructions?.For(inPossession), options, inPossession, $"{property}.instructions.{phase}", add);
             }
+
+            ValidateMarkingTarget(change, $"{property}.markingTarget", add);
         }
 
         foreach (var inPossession in Phases)
@@ -302,6 +305,27 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             {
                 chosen.Add(group.Key);
             }
+        }
+    }
+
+    // Without a list of instructions the slot keeps the one it holds, which is only known when the target is planned.
+    private static void ValidateMarkingTarget(LineupChange change, string property, Action<string, string> add)
+    {
+        if (change.MarkingTarget is not { } target || change.Instructions?.OutOfPossession is not { } keys)
+        {
+            return;
+        }
+
+        var instruction = keys.FirstOrDefault(MarkingInstructions.NeedsTarget);
+
+        if (instruction is null)
+        {
+            add(property, $"A marking target needs {MarkingInstructions.Position} or {MarkingInstructions.Player} among the " +
+                          "out of possession instructions.");
+        }
+        else if (instruction == MarkingInstructions.Position && !TacticalPosition.TryParse(target, out _))
+        {
+            add(property, $"Unknown position '{target}'. Use FM's codes: DM, AMC, WBL, STR, ...");
         }
     }
 
@@ -681,6 +705,7 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
 
             await RolesAsync(lineup, tactic, slots, targets, moved, players);
             await InstructionsAsync(lineup, slots, players);
+            await MarkingTargetsAsync(lineup, slots, players);
         }
 
         // Players already in the eleven keep their slot; a newcomer takes the slot of one who isn't listed, preferably
@@ -960,6 +985,121 @@ public class TacticEditingService(ITacticEditorGameClient game) : ITacticEditing
             }
 
             await WriteAllAsync(writes);
+        }
+
+        // Whom to mark goes in once the instruction that needs it is held: only then does the game offer targets.
+        private async Task MarkingTargetsAsync(List<LineupChange> lineup, Dictionary<int, int> slots, Dictionary<int, string> players)
+        {
+            foreach (var change in lineup)
+            {
+                var index = slots[change.PlayerId];
+                var given = change.Instructions?.OutOfPossession;
+                var asked = given?.FirstOrDefault(MarkingInstructions.NeedsTarget);
+
+                if (change.MarkingTarget is null && asked is null)
+                {
+                    continue;
+                }
+
+                var subject = $"{players[index]} ({PhaseName(false)})";
+
+                if (Stopped)
+                {
+                    if (change.MarkingTarget is not null)
+                    {
+                        await WriteAsync(Step("Marking target", subject, null, change.MarkingTarget), () => Task.FromResult<string?>(null));
+                    }
+
+                    continue;
+                }
+
+                var targets = await game.GetMarkingTargetsAsync(index, cancellationToken);
+                var instruction = asked ?? targets.Instruction;
+
+                // A dry run doesn't set the instruction, so it can't see the targets it will offer.
+                var visible = instruction == targets.Instruction;
+
+                if (change.MarkingTarget is not { } wanted)
+                {
+                    if (!visible || targets.Held is null)
+                    {
+                        edit.Notes.Add($"{players[index]} gets {instruction} without a target, which may leave nobody to mark: give a " +
+                                       "markingTarget, or choose it in the game.");
+                    }
+
+                    continue;
+                }
+
+                if (!MarkingInstructions.NeedsTarget(instruction))
+                {
+                    Fail(Step("Marking target", subject, null, wanted),
+                        $"The slot holds neither {MarkingInstructions.Position} nor {MarkingInstructions.Player}: give one of them in the " +
+                        "out of possession instructions, with the others to keep.");
+                    return;
+                }
+
+                if (!visible)
+                {
+                    var step = Step("Marking target", subject, null, TargetCode(instruction, wanted) ?? wanted);
+                    step.Detail = "Checked against the game's own list once the instruction is set.";
+                    await WriteAsync(step, () => Task.FromResult<string?>(null));
+                    continue;
+                }
+
+                var matches = Matching(targets.Options, instruction, wanted);
+
+                if (matches.Count != 1)
+                {
+                    Fail(Step("Marking target", subject, targets.Held?.Name, wanted),
+                        $"{(matches.Count == 0 ? "The game doesn't offer that target" : "That fits several targets")}. Use one of: " +
+                        $"{string.Join(", ", (matches.Count == 0 ? targets.Options : matches).Select(option => option.Name))}.");
+                    return;
+                }
+
+                var target = matches[0];
+
+                if (target.Value == targets.Held?.Value)
+                {
+                    Unchanged(Step("Marking target", subject, target.Name, target.Name));
+                    continue;
+                }
+
+                await WriteAsync(Step("Marking target", subject, targets.Held?.Name, target.Name), async () =>
+                {
+                    var after = await game.SetMarkingTargetAsync(index, target, cancellationToken);
+                    return after == target.Value ? target.Name : targets.Options.FirstOrDefault(option => option.Value == after)?.Name ?? "no target";
+                });
+            }
+        }
+
+        private static string? TargetCode(string? instruction, string wanted)
+        {
+            return instruction == MarkingInstructions.Position && TacticalPosition.TryParse(wanted, out var position) ? position!.Code : null;
+        }
+
+        // A position by its code; an opponent by his name, whole or in part, as names come from the game's database.
+        private static List<MarkingTarget> Matching(List<MarkingTarget> options, string? instruction, string wanted)
+        {
+            if (instruction == MarkingInstructions.Position)
+            {
+                var code = TargetCode(instruction, wanted);
+                return options.Where(option => option.Name == code).ToList();
+            }
+
+            var whole = options.Where(option => option.Name.Equals(wanted.Trim(), StringComparison.OrdinalIgnoreCase)
+                || NameOf(option).Equals(wanted.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+            return whole.Count > 0 || string.IsNullOrWhiteSpace(wanted)
+                ? whole
+                : options.Where(option => CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+                    NameOf(option), wanted.Trim(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0).ToList();
+        }
+
+        // "Jack Hinshelwood (AM (C))" without the position.
+        private static string NameOf(MarkingTarget opponent)
+        {
+            var position = opponent.Name.IndexOf(" (", StringComparison.Ordinal);
+            return position > 0 ? opponent.Name[..position] : opponent.Name;
         }
 
         // After a refresh, marks the steps whose slot doesn't hold what they wrote.

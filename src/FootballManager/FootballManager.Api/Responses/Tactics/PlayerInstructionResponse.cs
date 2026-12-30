@@ -12,4 +12,7 @@ public class PlayerInstructionResponse
 
     /// <summary>Set by the role or position: only a role change changes it.</summary>
     public bool Locked { get; set; }
+
+    /// <summary>For a marking target: the position's code, or the opponent, to mark. Null when none is chosen.</summary>
+    public string? Target { get; set; }
 }
