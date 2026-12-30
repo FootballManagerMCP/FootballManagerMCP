@@ -21,6 +21,13 @@ internal static class SetPieceConstants
     public const string ScenarioContext = "SetPieceScenario";
     public const string SideContext = "SetPiecePitchSide";
 
+    // The orders. The takers' "side" is the foot they take it with: SideContext 0 is the left, 1 the right.
+    public const string Takers = "SetPieceTakerDataForSide.SetPieceTakerList";
+    public const string JobGroups = Routine + ".PrioritySetPieces";
+    public const string TakerMoveEvent = "EventFmxSetPieceTakerMove";
+    public const string JobGroupMoveEvent = "EventFmxSetPieceCategoryPriorityMove";
+    public const string PenaltyTakerMoveEvent = "EventFmxSetPiecePenaltyCandidatesMove";
+
     public const int AttackingScenario = 1;
     public const int DefendingScenario = 2;
     public const int LeftSide = 0;
