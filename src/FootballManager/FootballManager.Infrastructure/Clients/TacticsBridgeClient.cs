@@ -1,6 +1,7 @@
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Tactics;
+using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
@@ -257,6 +258,10 @@ internal sealed class TacticsBridgeClient(
         {
             var held = await playerInstructionReader.ReadAsync(index, inPossession, cancellationToken);
 
+            var target = held.Any(setting => setting.Group.Group == MarkingInstructions.Group && setting.Option != 0)
+                ? (await playerInstructionReader.ReadMarkingTargetsAsync(index, cancellationToken)).Held?.Name
+                : null;
+
             return held
                 .Where(setting => setting.Option != 0)
                 .Select(setting => new PlayerInstruction
@@ -264,7 +269,8 @@ internal sealed class TacticsBridgeClient(
                     Group = setting.Group.Group!,
                     Key = PlayerInstructionReader.OptionKey(setting.Group, setting.Option)!,
                     Label = setting.Group.Options.FirstOrDefault(option => option.Id == setting.Option)?.Name,
-                    Locked = setting.Locked
+                    Locked = setting.Locked,
+                    Target = setting.Group.Group == MarkingInstructions.Group ? target : null
                 })
                 .ToList();
         }

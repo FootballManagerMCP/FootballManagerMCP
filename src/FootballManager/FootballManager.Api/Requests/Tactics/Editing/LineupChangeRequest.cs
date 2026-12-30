@@ -13,4 +13,10 @@ public class LineupChangeRequest
 
     /// <summary>Player instruction keys; a phase's list replaces all of that phase's instructions.</summary>
     public ByPhaseRequest<List<string>>? Instructions { get; set; }
+
+    /// <summary>
+    /// Whom to mark out of possession: a position's code with MarkSpecificPosition, or an opponent's name with
+    /// MarkSpecificPlayer. The slot holds that instruction already, or Instructions gives it.
+    /// </summary>
+    public string? MarkingTarget { get; set; }
 }

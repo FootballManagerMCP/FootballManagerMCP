@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FootballManager.Plugin.Data;
 using SI.Core;
 
@@ -14,8 +15,23 @@ internal static class PropertyWriter
     {
         var (source, contexts) = await DataQueries.ResolveSourceAsync(query, timeout);
         var resolved = await ValueSources.ResolveAsync(source, contexts, new Dictionary<string, ValueSource> { ["value"] = value }, timeout);
-        var newValue = resolved["value"];
 
+        return await SetAsync(source, contexts, path, resolved["value"], timeout);
+    }
+
+    // The value as a record built from JSON (see RecordBuilder), e.g. a table row and its new place.
+    public static async Task<string> SetAsync(DataQuery query, string path, JsonElement data, TimeSpan timeout)
+    {
+        var (source, contexts) = await DataQueries.ResolveSourceAsync(query, timeout);
+        var resolved = await ValueSources.ResolveAsync(source, contexts, RecordBuilder.Sources(data), timeout);
+        var newValue = await MainThreadDispatcher.RunAsync(() => RecordBuilder.Build(data, resolved));
+
+        return await SetAsync(source, contexts, path, newValue, timeout);
+    }
+
+    private static async Task<string> SetAsync(
+        TypedValue source, IReadOnlyList<RequestContext> contexts, string path, TypedValue newValue, TimeSpan timeout)
+    {
         var request = await MainThreadDispatcher.RunAcrossFramesAsync(
             () => PropertyRequest.Start(source, [path], contexts),
             pending => pending.IsComplete,

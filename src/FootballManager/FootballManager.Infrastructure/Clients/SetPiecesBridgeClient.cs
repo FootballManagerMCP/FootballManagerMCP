@@ -26,7 +26,7 @@ internal sealed class SetPiecesBridgeClient(GameBridge bridge) : ISetPiecesGameC
         // The user's current team's set pieces: make sure it's theirs (reading another team can switch it).
         await OwnTeam.RestoreAsync(bridge);
 
-        var summary = bridge.GetRecordAsync<BridgeSetPiecesDto>(
+        var summary = bridge.GetRecordAnsweredAsync<BridgeSetPiecesDto>(
             On(SetPieceConstants.SetPieces).Props([
                 SetPieceConstants.HaveBeenCreated, SetPieceConstants.RoutinesBy, SetPieceConstants.PlayersBy,
                 SetPieceConstants.TakersBy, SetPieceConstants.PenaltyTakers
