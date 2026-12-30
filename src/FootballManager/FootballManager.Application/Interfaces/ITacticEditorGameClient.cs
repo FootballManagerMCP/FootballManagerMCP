@@ -23,6 +23,9 @@ public interface ITacticEditorGameClient
     Task<Dictionary<string, PlayerInstructionSetting>> GetPlayerInstructionsAsync(
         int index, bool inPossession, CancellationToken cancellationToken = default);
 
+    /// <summary>Whom a lineup slot marks out of possession, and whom the instruction it holds lets it mark.</summary>
+    Task<MarkingTargets> GetMarkingTargetsAsync(int index, CancellationToken cancellationToken = default);
+
     /// <summary>Makes <paramref name="slot"/> (1 to 3) the tactic the team plays.</summary>
     Task SwitchSlotAsync(int slot, CancellationToken cancellationToken = default);
 
@@ -54,4 +57,10 @@ public interface ITacticEditorGameClient
 
     Task<WriteOutcome> SetPlayerInstructionAsync(
         int index, bool inPossession, string group, string option, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Has a lineup slot mark one of the targets <see cref="GetMarkingTargetsAsync"/> offers it. Returns the value the
+    /// game holds afterwards.
+    /// </summary>
+    Task<long?> SetMarkingTargetAsync(int index, MarkingTarget target, CancellationToken cancellationToken = default);
 }

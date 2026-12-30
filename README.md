@@ -61,7 +61,7 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `get_role_fit` | Every role at a position, and how each of your players rates in it |
 | | `get_squad_depth` | Depth chart for one tactic slot: top candidates per lineup position and role with condition and availability |
 | | `get_tactic_options` | Every style, mentality, formation and instruction a tactic can take |
-| | `set_tactic` | Builds or changes a tactic in a slot: shape, roles, lineup, instructions |
+| | `set_tactic` | Builds or changes a tactic in a slot: shape, roles, lineup, instructions, and whom a player marks |
 | | `get_set_pieces` | Your team's routines for corners, free kicks and throw-ins, attacking and defending: where the ball goes, who takes it from each side and each player's job, plus the penalty takers |
 | | `set_set_pieces` | Draws up every routine again through the game's own set piece wizard: delivery, cross, marking, posts, and how many players go up or stay back; anything left out follows your staff's advice (only after you've said yes, see [Safety](#safety)) |
 | | `get_set_piece_orders` | The orders behind an attacking set piece: its left- and right-footed takers, the groups of jobs with their players, and the penalty takers |

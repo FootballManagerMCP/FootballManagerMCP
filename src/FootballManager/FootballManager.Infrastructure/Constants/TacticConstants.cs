@@ -134,6 +134,11 @@ internal static class TacticConstants
     public const string PlayerInstructionLocked = "PlayerInstructionGroupIsLocked";
     public const int PlayerInstructionGroupCount = 17;
 
+    // Whom to mark, for the marking target group once it holds one of its instructions, and the dropdown's options:
+    // positions as masks, or the next opponent's players by their place in the list. Written as one of the options.
+    public const string PlayerInstructionTarget = "SelectedPlayerInstructionExtraValue";
+    public const string PlayerInstructionTargets = "SelectedPlayerInstructionExtraValuesList";
+
     // The groups a player takes out of possession (pressing, marking, tackling); the others are for when the team has
     // the ball. Each locks in the other phase.
     public static readonly string[] OutOfPossessionInstructionGroups = ["TriggerPress", "Marking", "Tackling", "MarkingTarget"];

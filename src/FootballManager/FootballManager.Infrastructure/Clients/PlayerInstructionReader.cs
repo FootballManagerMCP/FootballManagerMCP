@@ -1,6 +1,8 @@
 using System.Globalization;
 using FootballManager.Application.Exceptions;
+using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Tactics.Editing;
 using FootballManager.Infrastructure.Mappings;
 
@@ -56,6 +58,73 @@ internal sealed class PlayerInstructionReader(GameBridge bridge, GameVocabulary 
 
             await Task.Delay(RetryDelay, cancellationToken);
         }
+    }
+
+    /// <summary>Whom a lineup slot marks out of possession, and the targets its instruction offers.</summary>
+    /// <exception cref="GameUnavailableException">The game didn't answer, even when asked again.</exception>
+    public async Task<MarkingTargets> ReadMarkingTargetsAsync(int index, CancellationToken cancellationToken)
+    {
+        var group = (await vocabulary.PlayerInstructionsAsync(cancellationToken))
+            .FirstOrDefault(entry => entry.Group == MarkingInstructions.Group && entry.GroupId is not null)
+            ?? throw new GameUnavailableException("The game doesn't list its marking instructions.");
+
+        for (var attempt = 1; ; attempt++)
+        {
+            var answer = await bridge.GetRecordAsync<BridgeMarkingTargetsDto>(
+                BridgeQuery.OnActiveTactic()
+                    .Context(TacticConstants.TeamSelectionIndex, index)
+                    .Context(TacticConstants.InPossession, false)
+                    .Context(TacticConstants.PlayerInstructionGroupId, group.GroupId!.Value)
+                    .Props([
+                        TacticConstants.SelectedPlayerInstruction, TacticConstants.PlayerInstructionTarget,
+                        TacticConstants.PlayerInstructionTargets
+                    ]),
+                cancellationToken);
+
+            var instruction = OptionKey(group, answer.Values.Instruction);
+
+            // Without the instruction the game has no targets to answer with.
+            if (instruction is not null && !MarkingInstructions.NeedsTarget(instruction))
+            {
+                return new MarkingTargets(instruction, null, []);
+            }
+
+            if (instruction is not null && answer.Values is { Target: { } held, Options: { Count: > 0 } options })
+            {
+                return Targets(instruction, held, options);
+            }
+
+            if (attempt == Attempts)
+            {
+                throw new GameUnavailableException($"The game didn't answer the marking target of lineup slot {index}.");
+            }
+
+            await Task.Delay(RetryDelay, cancellationToken);
+        }
+    }
+
+    // Positions go by the mask's code. An opponent has nothing but his name and position as the game writes them.
+    private static MarkingTargets Targets(string instruction, long held, List<BridgeOptionDto> options)
+    {
+        var byPosition = instruction == MarkingInstructions.Position;
+        var none = byPosition ? 0 : -1;
+
+        var targets = options
+            .Where(option => option.PropertyValue is not null && option.PropertyValue != none)
+            .Select(option => new
+            {
+                Value = option.PropertyValue!.Value,
+                Name = byPosition ? PositionMasks.ToPosition((ulong)option.PropertyValue.Value)?.Code : option.DisplayValue,
+                Label = option.DisplayValue
+            })
+            .ToList();
+
+        var current = targets.FirstOrDefault(target => target.Value == held);
+
+        return new MarkingTargets(
+            instruction,
+            held == none ? null : new MarkingTarget(held, current?.Name ?? current?.Label ?? held.ToString(CultureInfo.InvariantCulture)),
+            targets.Where(target => target.Name is not null).Select(target => new MarkingTarget(target.Value, target.Name!)).ToList());
     }
 
     /// <summary>

@@ -172,6 +172,11 @@ internal sealed class TacticEditorBridgeClient(
             setting => new PlayerInstructionSetting(PlayerInstructionReader.OptionKey(setting.Group, setting.Option), setting.Locked));
     }
 
+    public Task<MarkingTargets> GetMarkingTargetsAsync(int index, CancellationToken cancellationToken = default)
+    {
+        return playerInstructionReader.ReadMarkingTargetsAsync(index, cancellationToken);
+    }
+
     public async Task SwitchSlotAsync(int slot, CancellationToken cancellationToken = default)
     {
         await bridge.WriteAsync<JsonElement>(
@@ -418,6 +423,24 @@ internal sealed class TacticEditorBridgeClient(
         return new WriteOutcome(
             PlayerInstructionReader.OptionKey(entry, ValueOf(result.Before)),
             PlayerInstructionReader.OptionKey(entry, ValueOf(result.After)));
+    }
+
+    public async Task<long?> SetMarkingTargetAsync(int index, MarkingTarget target, CancellationToken cancellationToken = default)
+    {
+        var group = (await vocabulary.PlayerInstructionsAsync(cancellationToken)).FirstOrDefault(g => g.Group == MarkingInstructions.Group)
+            ?? throw new GameRejectedException("The game doesn't list its marking instructions.");
+
+        // The dropdown sends the whole option, not its value alone.
+        var result = await SetAsync(
+            OnTacticForWrite()
+                .Context(TacticConstants.InPossession, false)
+                .Context(TacticConstants.TeamSelectionIndex, index)
+                .Context(TacticConstants.PlayerInstructionGroupId, group.GroupId ?? -1),
+            TacticConstants.PlayerInstructionTarget,
+            $"@{TacticConstants.PlayerInstructionTargets}[PropertyValue={Format(target.Value)}]",
+            cancellationToken);
+
+        return result.After is { ValueKind: JsonValueKind.Number } after ? after.GetInt64() : null;
     }
 
     private static BridgeQuery OnTactic()
