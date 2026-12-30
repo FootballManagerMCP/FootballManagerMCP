@@ -205,6 +205,12 @@ internal static class TypedValueReader
                 return Finite(content.Unbox<float>());
             case "System.Double":
                 return Finite(content.Unbox<double>());
+            case "UnityEngine.Color":
+                var highlight = content.Unbox<UnityEngine.Color>();
+                return BridgeColour.FromFloats(highlight.r, highlight.g, highlight.b, highlight.a);
+            case "UnityEngine.Color32":
+                var club = content.Unbox<UnityEngine.Color32>();
+                return BridgeColour.FromBytes(club.r, club.g, club.b, club.a);
         }
 
         if (type.IsEnum)
