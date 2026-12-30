@@ -17,6 +17,12 @@ public class SetPieceOrders
 
     public List<SetPieceOrderEntry> PenaltyTakers { get; set; } = [];
 
+    /// <summary>What each player does in the first routine, taken from the left. Empty for the throw-ins, which give no jobs.</summary>
+    public List<SetPiecePlayerJob> Jobs { get; set; } = [];
+
+    /// <summary>The first-team squad, who can be made takers.</summary>
+    public List<SetPieceOrderEntry> Squad { get; set; } = [];
+
     public List<SetPieceOrderEntry> For(SetPieceOrder order)
     {
         return order switch

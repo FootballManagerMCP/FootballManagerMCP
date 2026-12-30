@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInboxService, InboxService>();
         services.AddScoped<IContinueService, ContinueService>();
         services.AddScoped<ISetPiecesService, SetPiecesService>();
+        services.AddScoped<ITacticKeeper, TacticKeeper>();
         services.AddScoped<ISetPieceOrdersService, SetPieceOrdersService>();
         services.AddScoped<IOppositionInstructionsService, OppositionInstructionsService>();
         services.AddScoped<IDatabaseSearchService, DatabaseSearchService>();

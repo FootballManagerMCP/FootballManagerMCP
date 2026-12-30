@@ -8,4 +8,7 @@ public class SetPieceOrdersEditResponse
     public bool Applied { get; set; }
 
     public List<TacticEditStepResponse> Steps { get; set; } = [];
+
+    /// <summary>What else the change does in the game.</summary>
+    public List<string> Notes { get; set; } = [];
 }

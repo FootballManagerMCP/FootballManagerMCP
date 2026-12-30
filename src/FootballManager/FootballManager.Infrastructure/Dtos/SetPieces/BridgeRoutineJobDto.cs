@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FootballManager.Infrastructure.Constants;
 
 namespace FootballManager.Infrastructure.Dtos.SetPieces;
 
@@ -8,4 +9,8 @@ internal sealed class BridgeRoutineJobDto
 
     [JsonPropertyName("SetPieceInstruction")]
     public BridgeLabelDto? Job { get; set; }
+
+    /// <summary>Their labels only come when the list is read by its own path: read with the routine, they lie too deep.</summary>
+    [JsonPropertyName(SetPieceConstants.JobOptions)]
+    public List<BridgeRoutineJobOptionDto>? Options { get; set; }
 }

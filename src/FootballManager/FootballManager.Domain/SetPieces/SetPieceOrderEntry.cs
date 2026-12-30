@@ -13,5 +13,5 @@ public class SetPieceOrderEntry
     public string? Name { get; set; }
 
     /// <summary>For a group of jobs, who gets them, best suited first.</summary>
-    public List<string> Players { get; set; } = [];
+    public List<SetPieceOrderEntry> Players { get; set; } = [];
 }

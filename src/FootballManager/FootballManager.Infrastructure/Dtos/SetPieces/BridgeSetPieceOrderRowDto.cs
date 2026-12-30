@@ -7,6 +7,10 @@ internal sealed class BridgeSetPieceOrderRowDto
 {
     public BridgeReferenceDto? Player { get; set; }
 
+    /// <summary>A taker's: the game's own number for the set piece, which isn't the one it's read by.</summary>
+    [JsonPropertyName("SetPieceType")]
+    public int? TakerType { get; set; }
+
     [JsonPropertyName("SetPieceCategoryType")]
     public int? Group { get; set; }
 

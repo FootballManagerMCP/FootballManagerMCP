@@ -9,4 +9,5 @@ public class SetPieceOrdersEdit
     public bool Applied { get; set; }
 
     public List<TacticEditStep> Steps { get; set; } = [];
+    public List<string> Notes { get; set; } = [];
 }

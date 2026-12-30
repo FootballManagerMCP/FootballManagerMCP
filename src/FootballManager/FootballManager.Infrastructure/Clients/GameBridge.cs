@@ -27,6 +27,17 @@ internal sealed class GameBridge(IHttpClientFactory httpClientFactory, ILogger<G
         return record;
     }
 
+    /// <summary>
+    /// As <see cref="GetRecordAsync{TValues}"/>, read once more when the game left values pending: a game busy with writes
+    /// answers some reads too late.
+    /// </summary>
+    public async Task<BridgeRecordDto<TValues>> GetRecordAnsweredAsync<TValues>(
+        BridgeQuery query, CancellationToken cancellationToken) where TValues : new()
+    {
+        var record = await GetRecordAsync<TValues>(query, cancellationToken);
+        return record.Pending is { Count: > 0 } ? await GetRecordAsync<TValues>(query, cancellationToken) : record;
+    }
+
     /// <param name="gapsExpected">
     /// Set when the game is expected to leave some values out (e.g. role ratings for players who can't play a position),
     /// so they aren't logged as problems.

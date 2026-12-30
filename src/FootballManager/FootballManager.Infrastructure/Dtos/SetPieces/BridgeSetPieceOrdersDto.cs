@@ -20,4 +20,10 @@ internal sealed class BridgeSetPieceOrdersDto
 
     [JsonPropertyName(SetPieceConstants.PenaltyTakers)]
     public List<BridgeSetPieceOrderRowDto>? PenaltyTakers { get; set; }
+
+    [JsonPropertyName(SetPieceConstants.InTheBox)]
+    public List<BridgeRoutineCategoryDto>? InTheBox { get; set; }
+
+    [JsonPropertyName(SetPieceConstants.OutOfTheBox)]
+    public List<BridgeRoutineCategoryDto>? OutOfTheBox { get; set; }
 }

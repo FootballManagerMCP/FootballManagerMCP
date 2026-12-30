@@ -8,5 +8,5 @@ public class SetPieceJobGroupResponse
     public string? Name { get; set; }
 
     /// <summary>Who gets the group's jobs, first choice first.</summary>
-    public List<string> Players { get; set; } = [];
+    public List<SetPieceTakerResponse> Players { get; set; } = [];
 }

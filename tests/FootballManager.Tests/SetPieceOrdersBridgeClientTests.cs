@@ -40,7 +40,7 @@ public class SetPieceOrdersBridgeClientTests
         var orders = await Client(new GameHandler(_ => Groups)).GetAsync(SetPieceType.Corner);
 
         Assert.Equal([(4, "Aerial Threats"), (5, "Recovery Defenders")], orders.JobGroups.Select(group => (group.Id!.Value, group.Name!)));
-        Assert.Equal(["Two", "One"], orders.JobGroups[0].Players);
+        Assert.Equal(["Two", "One"], orders.JobGroups[0].Players.Select(player => player.Name));
         Assert.Equal([(501, "One"), (null, "#99")], orders.LeftFootedTakers.Select(taker => (taker.Id, taker.Name!)));
     }
 
@@ -75,6 +75,90 @@ public class SetPieceOrdersBridgeClientTests
     }
 
     [Fact]
+    public async Task A_player_added_goes_in_a_list_with_the_rows_own_type_and_his_record()
+    {
+        var added = Groups.Replace("\"index\": 99 } } ]", "\"index\": 99 } }, { \"SetPieceType\": 5, \"player\": { \"index\": 12 } } ]");
+        var game = new GameHandler(sent => sent ? added : Groups);
+
+        var now = await Client(game).AddTakerAsync(SetPieceType.Corner, SetPieceOrder.RightFootedTakers, new() { Key = 12 });
+
+        Assert.Equal([11, 99, 12], now.Select(taker => taker.Key));
+        Assert.Equal("EventFmxAddSetPieceRightFooter", game.Sent!["event"]);
+        var row = Assert.Single(JsonDocument.Parse(game.Sent["data"]!).RootElement.EnumerateArray());
+        Assert.Equal(5, row.GetProperty("SetPieceType").GetInt32());
+        Assert.Equal("u:2", row.GetProperty("SetPieceSide").GetString());
+        Assert.Equal(12, row.GetProperty("Index").GetInt32());
+        Assert.Equal("@CurrentSetPieceRoutine.PrioritySetPieces[1].Players.0", row.GetProperty("player").GetString());
+    }
+
+    [Fact]
+    public async Task A_job_is_given_by_sending_the_option_from_the_players_own_row()
+    {
+        const string routine = """
+            { "values": { "CurrentSetPieceRoutine.InTheBoxList": [ { "SetPieceCategoryInstructionList": [
+                { "player": { "index": 12 }, "SetPieceInstruction": { "DisplayValue": "Far" }, "SetPieceInstructionOptionsList": [] },
+                { "player": { "index": 11 }, "SetPieceInstruction": { "DisplayValue": "Near" }, "SetPieceInstructionOptionsList": [
+                    { "RowData": { "DisplayValue": "Far" }, "Disabled": true }, { "RowData": { "DisplayValue": "Edge" } } ] } ] } ],
+              "CurrentSetPieceRoutine.OutTheBoxList": [] } }
+            """;
+        var game = new GameHandler(sent => sent ? routine.Replace("\"DisplayValue\": \"Near\"", "\"DisplayValue\": \"Edge\"") : routine);
+        var player = new SetPiecePlayerJob { Key = 11, PlayerName = "One" };
+
+        var now = await Client(game).SetJobAsync(SetPieceType.Corner, player, "Edge");
+
+        Assert.Equal([(502, "Far"), (501, "Edge")], now.Select(entry => (entry.PlayerId!.Value, entry.Job!)));
+        Assert.Equal([new("Far", true), new("Edge", false)], now[1].Options);
+        Assert.Equal("EventFmxSetPieceInstrChanged", game.Sent!["event"]);
+        Assert.Equal(
+            "Data:@CurrentSetPieceRoutine.InTheBoxList[0].SetPieceCategoryInstructionList.1.SetPieceInstructionOptionsList.1.RowData",
+            game.Sent["field"]);
+        await Assert.ThrowsAsync<GameRejectedException>(() => Client(new GameHandler(_ => routine)).SetJobAsync(SetPieceType.Corner, player, "Far"));
+    }
+
+    [Fact]
+    public async Task A_taker_is_removed_by_his_row()
+    {
+        var game = new GameHandler(sent => sent ? Groups.Replace(", \"Index\": 1, \"player\": { \"$ref\": \"Person\", \"index\": 99 }", "") : Groups);
+
+        await Client(game).RemoveTakerAsync(SetPieceType.Corner, SetPieceOrder.LeftFootedTakers, new() { Key = 99 });
+
+        Assert.Equal("EventFmxSetPieceTakerRemoveFromList", game.Sent!["event"]);
+        Assert.Equal("Data:@SetPieceTakerDataForSide.SetPieceTakerList[1]", game.Sent["field"]);
+    }
+
+    [Fact]
+    public async Task A_player_moves_within_his_group_through_the_selected_groups_property()
+    {
+        var moved = Groups.Replace("\"index\": 12 }, {", "\"index\": 11 }, {").Replace("\"index\": 11 }], \"IsLocked\"", "\"index\": 12 }], \"IsLocked\"");
+        var game = new GameHandler(sent => sent ? moved : Groups);
+
+        var now = await Client(game).MovePlayerUpAsync(SetPieceType.Corner, new() { Key = 4 }, new() { Key = 11 });
+
+        Assert.Equal(["One", "Two"], now.Select(player => player.Name));
+        Assert.Equal("SelectedCategoryPlayerMove", game.Sent!["path"]);
+        Assert.Contains("SetPieceInstructionCategory:4", game.Sent.GetValues("ctx")!);
+        var data = JsonDocument.Parse(game.Sent["data"]!).RootElement;
+        Assert.Equal("@CurrentSetPieceRoutine.PrioritySetPieces[1].Players.1", data.GetProperty("Element").GetString());
+        Assert.Equal(0, data.GetProperty("ElementIndex").GetInt32());
+    }
+
+    [Fact]
+    public async Task An_order_the_game_answers_late_is_read_again()
+    {
+        var orders = await Client(new GameHandler(_ => Groups) { UnansweredReads = 1 }).GetAsync(SetPieceType.Corner);
+
+        Assert.Equal(2, orders.JobGroups.Count);
+    }
+
+    [Fact]
+    public async Task An_order_the_game_doesnt_answer_isnt_empty()
+    {
+        var game = new GameHandler(_ => Groups) { UnansweredReads = 2 };
+
+        await Assert.ThrowsAsync<GameUnavailableException>(() => Client(game).GetAsync(SetPieceType.Corner));
+    }
+
+    [Fact]
     public async Task Nothing_moves_past_the_locked_group()
     {
         var game = new GameHandler(_ => Groups);
@@ -98,6 +182,9 @@ public class SetPieceOrdersBridgeClientTests
     {
         public System.Collections.Specialized.NameValueCollection? Sent { get; private set; }
 
+        /// <summary>How many reads of the orders come back without values first.</summary>
+        public int UnansweredReads { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var query = HttpUtility.ParseQueryString(request.RequestUri!.Query);
@@ -105,11 +192,15 @@ public class SetPieceOrdersBridgeClientTests
 
             switch (request.RequestUri.AbsolutePath)
             {
-                case "/native":
+                case "/native" or "/set":
                     Sent = query;
                     break;
                 case "/squad":
                     body = Squad;
+                    break;
+                case "/get" when query["base"] == "Team.Tactic.SetPiece" && UnansweredReads > 0:
+                    UnansweredReads--;
+                    body = JsonSerializer.Serialize(new { values = new { }, pending = query["props"]!.Split(',') });
                     break;
                 case "/get" when query["base"] == "Team.Tactic.SetPiece":
                     var values = JsonDocument.Parse(tables(Sent is not null)).RootElement.GetProperty("values");

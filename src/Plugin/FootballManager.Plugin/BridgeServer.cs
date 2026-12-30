@@ -97,9 +97,9 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
                     + "each=Name:from:to, ctx=Name:value, ref=Name:path and refList=Name:path (the record as a one-item list; all three "
                     + "repeatable), contexts=true, debug=true, timeoutMs=. A ref path can start from another root: Name:Human/path. "
                     + "Base, list and ref paths can go through a list's item: Team.Division.TeamList[UniqueId=1556].FixtureList or [3]. "
-                    + "Writes (confirm=true): /set?<as /get>&path=&value=5|u:5|@Path|@List[Field=value]|@List[Field=value].Field|@List[2].Field.1.Field, "
+                    + "Writes (confirm=true): /set?<as /get>&path=&value=5|u:5|@Path|@List[Field=value]|@List[Field=value].Field|@List[2].Field.1.Field|data=<json record>, "
                     + "/event?<as /get>&type=role|formation|selection|modify|submit&field=Name:<value> (repeatable)&template=none&dryRun=true, "
-                    + "/native?<as /get>&event=EventFmx...&field=Target:<value>&field=Data:<value>|data=<json record>|data=null&template=none"
+                    + "/native?<as /get>&event=EventFmx...&field=Target:<value>&field=Data:<value>|data=<json record or list>|data=null&template=none"
                     + "&dryRun=true&hold=<ms> (keeps base bound across the event; props= under it are read before and after), "
                     + "/move?index=<0-10>&to=<position mask>|with=<0-10>&inPossession=true|false, "
                     + "/pick?index=<0-10>&player=<database index> (dryRun=true to only build either). "
@@ -243,7 +243,14 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
     private static async Task<string> SetAsync(NameValueCollection query)
     {
         var path = NullIfEmpty(query["path"]) ?? throw new ArgumentException("Name the property to set: path=MentalityDropdown.");
-        var value = NullIfEmpty(query["value"]) ?? throw new ArgumentException("Give the value: value=5, value=@Path or value=@List[Field=value].");
+        var data = NullIfEmpty(query["data"]);
+        var value = NullIfEmpty(query["value"]);
+
+        if (data is null == value is null)
+        {
+            throw new ArgumentException("Give the value once: value=5, value=@Path, value=@List[Field=value] or data=<json record>.");
+        }
+
         var timeout = AnswerTimeout(query);
         var getQuery = GetQuery(query);
 
@@ -263,7 +270,9 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
             await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
         }
 
-        return await PropertyWriter.SetAsync(getQuery, path, ValueSource.Parse(path, value), timeout);
+        return data is null
+            ? await PropertyWriter.SetAsync(getQuery, path, ValueSource.Parse(path, value!), timeout)
+            : await PropertyWriter.SetAsync(getQuery, path, RecordBuilder.Parse(data), timeout);
     }
 
     private static async Task<string> SendEventAsync(NameValueCollection query)

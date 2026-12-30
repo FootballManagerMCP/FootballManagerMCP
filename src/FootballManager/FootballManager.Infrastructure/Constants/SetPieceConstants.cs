@@ -24,9 +24,22 @@ internal static class SetPieceConstants
     // The orders. The takers' "side" is the foot they take it with: SideContext 0 is the left, 1 the right.
     public const string Takers = "SetPieceTakerDataForSide.SetPieceTakerList";
     public const string JobGroups = Routine + ".PrioritySetPieces";
+    public const string JobGroupPlayerMove = "SelectedCategoryPlayerMove";
+    public const string JobGroupContext = "SetPieceInstructionCategory";
+    public const string InTheBox = Routine + ".InTheBoxList";
+    public const string OutOfTheBox = Routine + ".OutTheBoxList";
+    public const string CategoryJobs = "SetPieceCategoryInstructionList";
+    public const string JobOptions = "SetPieceInstructionOptionsList";
+    public const string JobChangedEvent = "EventFmxSetPieceInstrChanged";
+    public const string AddLeftFooterEvent = "EventFmxAddSetPieceLeftFooter";
+    public const string AddRightFooterEvent = "EventFmxAddSetPieceRightFooter";
+    public const string RemoveTakerEvent = "EventFmxSetPieceTakerRemoveFromList";
     public const string TakerMoveEvent = "EventFmxSetPieceTakerMove";
     public const string JobGroupMoveEvent = "EventFmxSetPieceCategoryPriorityMove";
     public const string PenaltyTakerMoveEvent = "EventFmxSetPiecePenaltyCandidatesMove";
+
+    // The "side" of a player being added, who has no foot's table yet.
+    public const int NoSide = 2;
 
     public const int AttackingScenario = 1;
     public const int DefendingScenario = 2;
@@ -53,6 +66,10 @@ internal static class SetPieceConstants
         [SetPieceType.DeepFreeKick] = 4,
         [SetPieceType.ThrowIn] = 2
     };
+
+    /// <summary>The team's own throw-ins: a layout, without jobs.</summary>
+    public static readonly IReadOnlyCollection<SetPieceType> WithoutJobs =
+        [SetPieceType.DefensiveThirdThrowIn, SetPieceType.MiddleThirdThrowIn, SetPieceType.AttackingThirdThrowIn];
 
     // The wizard: Start (once ever), an answer per question, the last of which leaves it on its "creating" page, then
     // Complete, which that page sends and which replaces the routines. It keeps standing at its last question; its Back

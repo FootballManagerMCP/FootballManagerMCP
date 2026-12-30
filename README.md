@@ -66,8 +66,8 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `set_opposition_instructions` | Sets tight marking, trigger press, tackling and which foot to show onto for single opponents |
 | | `get_set_pieces` | Your team's routines for corners, free kicks and throw-ins, attacking and defending: where the ball goes, who takes it from each side and each player's job, plus the penalty takers |
 | | `set_set_pieces` | Draws up every routine again through the game's own set piece wizard: delivery, cross, marking, posts, and how many players go up or stay back; anything left out follows your staff's advice (only after you've said yes, see [Safety](#safety)) |
-| | `get_set_piece_orders` | The orders behind an attacking set piece: its left- and right-footed takers, the groups of jobs with their players, and the penalty takers |
-| | `set_set_piece_orders` | Puts takers, groups of jobs or penalty takers first in those orders |
+| | `get_set_piece_orders` | The orders behind an attacking set piece: its left- and right-footed takers, the groups of jobs with their players, the penalty takers, and each player's job with those he can be given |
+| | `set_set_piece_orders` | Puts takers, groups of jobs, players within a group or penalty takers first in those orders, adds or removes takers, and gives players other jobs in the first routine |
 | Matches | `get_matches` | Your season so far, match by match, with the shape you played |
 | | `get_match` | One match in depth: both teams' numbers, goals, red cards, shoot-outs, substitutions, every player's position, role and stats, the game's post-match analysis, and the tactical changes you made during it when the API watched it |
 | | `get_match_charts` | Where a match was played: both teams' action zones, average positions and passing links, or one player's heat map |

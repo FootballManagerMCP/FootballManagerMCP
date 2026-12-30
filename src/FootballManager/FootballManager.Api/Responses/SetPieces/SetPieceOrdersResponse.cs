@@ -13,6 +13,9 @@ public class SetPieceOrdersResponse
     public List<SetPieceTakerResponse> RightFootedTakers { get; set; } = [];
     public List<SetPieceJobGroupResponse> JobGroups { get; set; } = [];
 
+    /// <summary>What each player does in the first routine, taken from the left. Empty for the throw-ins.</summary>
+    public List<SetPiecePlayerJobResponse> Jobs { get; set; } = [];
+
     /// <summary>The same for every set piece.</summary>
     public List<SetPieceTakerResponse> PenaltyTakers { get; set; } = [];
 }
