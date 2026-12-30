@@ -14,4 +14,7 @@ public class PlayerInstruction
 
     /// <summary>Set by the slot's role or position (a playmaker takes more risks): only a role change changes it.</summary>
     public bool Locked { get; set; }
+
+    /// <summary>For a marking target: the position's code, or the opponent, to mark. Null when none is chosen.</summary>
+    public string? Target { get; set; }
 }

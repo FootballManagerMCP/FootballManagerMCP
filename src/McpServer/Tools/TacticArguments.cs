@@ -41,4 +41,10 @@ public sealed class LineupEntry
                  "role or position (a defensive midfielder always holds position): those keep their option, and asking " +
                  "for another fails, naming the one the role sets.")]
     public PhaseLists? Instructions { get; set; }
+
+    [Description("Whom to mark out of possession. With MarkSpecificPosition: the opposition's position, by code (DM, AMC, " +
+                 "WBL, STR, ...). With MarkSpecificPlayer: a player of the next opponent, by name; the game offers those " +
+                 "it expects to start, and a name it doesn't offer fails with the ones it does. Give the instruction " +
+                 "in the same call, unless the player already holds it.")]
+    public string? MarkingTarget { get; set; }
 }

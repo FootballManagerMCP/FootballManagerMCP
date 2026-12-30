@@ -18,6 +18,7 @@ public static class TacticsTools
                  "position and role in each phase, their rating in that role, their rating in every other role " +
                  "available at that position, and the player instructions the slot holds in that phase (each group " +
                  "set to an option; 'locked' when the role or position sets it, so only a role change changes it; " +
+                 "for MarkSpecificPosition and MarkSpecificPlayer, 'target' says whom the player marks, null when none is chosen; " +
                  "absent when the game can't list them yet, until its tactics screen has been opened). Effectiveness " +
                  "scores are 0-100; complexity's oppositionInstructions counts only the instructions set for individual " +
                  "opponents, not those set per position, so 0 doesn't mean none are set; role ratings are 0-20 (the game's stars, " +
@@ -114,7 +115,7 @@ public static class TacticsTools
                  "By default this is a dry run: it checks every key and returns the planned steps without changing " +
                  "anything. Show the user the plan, and only call again with apply=true once they have agreed. " +
                  "The game applies changes in its own order: switching to the slot (or creating its tactic), style, mentality, team " +
-                 "instructions, formations, then the lineup (picks, position moves, roles, player instructions), then the " +
+                 "instructions, formations, then the lineup (picks, position moves, roles, player instructions, marking targets), then the " +
                  "bench (substitutes); the " +
                  "first failed step stops the rest, and the answer reports each step as Done, Failed or Skipped, and " +
                  "each setting asked for that the tactic already holds as Unchanged (a role can set a player " +
