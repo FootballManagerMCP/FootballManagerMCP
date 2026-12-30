@@ -11,6 +11,7 @@ using FootballManager.Domain.Staff;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
+using FootballManager.Domain.Tactics.Opposition;
 using FootballManager.Domain.Training;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
@@ -134,6 +135,34 @@ public class MappingConfig
         RegisterFinances(config);
         RegisterStaff(config);
         RegisterSetPieces(config);
+        RegisterOppositionInstructions(config);
+    }
+
+    private static void RegisterOppositionInstructions(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeOppositionRowDto, OppositionInstructionSet>()
+            .Map(dest => dest.TightMarking, src => OppositionKey(OppositionConstants.OnOff, src.Marking))
+            .Map(dest => dest.TriggerPress, src => OppositionKey(OppositionConstants.OnOff, src.Pressing))
+            .Map(dest => dest.Tackling, src => OppositionKey(OppositionConstants.Tackles, src.Tackling))
+            .Map(dest => dest.ShowOntoFoot, src => OppositionKey(OppositionConstants.Feet, src.ShowOntoFoot));
+
+        config.NewConfig<BridgeOppositionRowDto, OppositionPlayer>()
+            .Map(dest => dest.PlayerId, src => src.PlayerId ?? 0)
+            .Map(dest => dest.Name, src => src.PlayerName)
+            .Map(dest => dest.Index, src => src.Index ?? -1)
+            .Map(dest => dest.Position, src => PositionMasks.ToPosition(src.Position ?? 0))
+            .Map(dest => dest.UsesOwnInstructions, src => src.UsesOwnInstructions == true)
+            .Map(dest => dest.Instructions, src => src);
+
+        config.NewConfig<BridgeOppositionRowDto, OppositionPosition>()
+            .Map(dest => dest.Position, src => PositionMasks.ToPosition(src.Position ?? 0))
+            .Map(dest => dest.Instructions, src => src);
+    }
+
+    // The option's key, null for none; a value past those known shows as its number rather than as none.
+    private static string? OppositionKey(IReadOnlyDictionary<long, string> names, long? value)
+    {
+        return value is null or 0 ? null : names.GetValueOrDefault(value.Value, value.Value.ToString(CultureInfo.InvariantCulture));
     }
 
     // Player names need the squad's (PlayerNamesParameter): routines give their players as references.
