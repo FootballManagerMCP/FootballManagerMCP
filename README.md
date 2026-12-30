@@ -62,6 +62,8 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `get_squad_depth` | Depth chart for one tactic slot: top candidates per lineup position and role with condition and availability |
 | | `get_tactic_options` | Every style, mentality, formation and instruction a tactic can take |
 | | `set_tactic` | Builds or changes a tactic in a slot: shape, roles, lineup, instructions |
+| | `get_opposition_instructions` | Your opposition instructions for the next match: per player of the expected eleven, and per position |
+| | `set_opposition_instructions` | Sets tight marking, trigger press, tackling and which foot to show onto for single opponents |
 | | `get_set_pieces` | Your team's routines for corners, free kicks and throw-ins, attacking and defending: where the ball goes, who takes it from each side and each player's job, plus the penalty takers |
 | | `set_set_pieces` | Draws up every routine again through the game's own set piece wizard: delivery, cross, marking, posts, and how many players go up or stay back; anything left out follows your staff's advice (only after you've said yes, see [Safety](#safety)) |
 | Matches | `get_matches` | Your season so far, match by match, with the shape you played |
@@ -113,7 +115,7 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
 - **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`,
-  `change_match`, `continue_game`, `set_set_pieces`) only check and describe the change unless they're called with `apply: true`. Their
+  `change_match`, `continue_game`, `set_set_pieces`, `set_opposition_instructions`) only check and describe the change unless they're called with `apply: true`. Their
   descriptions tell the AI to ask you before applying.
 - **Answers to messages, changes to a match, Continue and set pieces wait for your yes.** `answer_message`,
   `change_match` and `continue_game` can't be undone, and `set_set_pieces` replaces every routine, also those you

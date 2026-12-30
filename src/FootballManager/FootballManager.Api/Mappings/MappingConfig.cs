@@ -2,6 +2,7 @@ using FootballManager.Api.Requests.Matches;
 using FootballManager.Api.Requests.Scouting;
 using FootballManager.Api.Responses.Competitions;
 using FootballManager.Api.Requests.Tactics.Editing;
+using FootballManager.Api.Requests.Tactics.Opposition;
 using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Continuing;
 using FootballManager.Api.Responses.Database;
@@ -31,6 +32,7 @@ using FootballManager.Domain.Staff;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
+using FootballManager.Domain.Tactics.Opposition;
 using FootballManager.Domain.Teams;
 using FootballManager.Domain.Training;
 using Mapster;
@@ -88,6 +90,9 @@ public class MappingConfig
         config.NewConfig<SetTacticRequest, TacticChanges>()
             .Map(dest => dest.TeamInstructions, src => src.TeamInstructions ?? new Dictionary<string, string>())
             .Map(dest => dest.Lineup, src => src.Lineup ?? new List<LineupChangeRequest>());
+
+        config.NewConfig<OppositionPlayerChangeRequest, OppositionPlayerChange>()
+            .Map(dest => dest.Instructions, src => src);
 
         config.NewConfig<ChangeMatchRequest, MatchChanges>()
             .Map(dest => dest.TeamInstructions, src => src.TeamInstructions ?? new Dictionary<string, string>())
