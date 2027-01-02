@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
@@ -7,21 +8,34 @@ using FootballManager.Infrastructure.Dtos.Staff;
 
 namespace FootballManager.Infrastructure.Clients;
 
-internal sealed class StaffInterestBridgeClient(GameBridge bridge) : IStaffInterestGameClient
+internal sealed class StaffInterestBridgeClient(GameBridge bridge) : IStaffInterestGameClient, IStaffSearchGameClient
 {
-    private const int StaffSearch = 2;
+    internal const int StaffSearch = 2;
     private const int FirstTeam = 1;
     private const int Reserves = 3;
     private const int YouthTeam = 4;
     private const string Options = "FilterExcludeOptionsList";
 
-    public Task<StaffInterestState> GetAsync(CancellationToken cancellationToken) =>
-        ReadAsync(cancellationToken);
+    public async Task<StaffInterestState> GetAsync(CancellationToken cancellationToken)
+    {
+        var current = await ReadSearchAsync(cancellationToken);
+        return new StaffInterestState(current.Filters.Interest, current.PeopleFound);
+    }
 
     public async Task<StaffInterestState> SetAsync(StaffInterest interest, CancellationToken cancellationToken)
     {
-        var current = await ReadAsync(cancellationToken);
-        if (current.Interest == interest)
+        var current = await ReadSearchAsync(cancellationToken);
+        var state = await ApplyAsync(current.Filters with { Interest = interest }, cancellationToken);
+        return new StaffInterestState(state.Filters.Interest, state.PeopleFound);
+    }
+
+    public Task<List<StaffCandidate>> ReadPageAsync(int offset, int count, int available, CancellationToken cancellationToken) =>
+        StaffSearchRows.ReadAsync(bridge, offset, count, available, cancellationToken);
+
+    public async Task<StaffSearchState> ApplyAsync(StaffSearchFilters filters, CancellationToken cancellationToken)
+    {
+        var current = await ReadSearchAsync(cancellationToken);
+        if (current.Filters == filters)
         {
             return current;
         }
@@ -29,7 +43,17 @@ internal sealed class StaffInterestBridgeClient(GameBridge bridge) : IStaffInter
         await SearchEventAsync(PlayerSearchConstants.StoreEvent, null, cancellationToken);
         try
         {
-            foreach (var type in Changes(current.Interest, interest))
+            if (filters.Role != current.Filters.Role)
+            {
+                await SelectAsync("FilterRuleStaffRole", (int)filters.Role, cancellationToken);
+            }
+
+            if (filters.Employment != current.Filters.Employment)
+            {
+                await SelectAsync("FilterRuleEmployed", (int)filters.Employment, cancellationToken);
+            }
+
+            foreach (var type in Changes(current.Filters.Interest, filters.Interest))
             {
                 // The ID is shared by all three options. FM wants the reference selected by Type.
                 var path = On(PlayerSearchConstants.Filter).ToWrite("/native",
@@ -38,9 +62,9 @@ internal sealed class StaffInterestBridgeClient(GameBridge bridge) : IStaffInter
                 await bridge.WriteAsync<JsonElement>(path, cancellationToken);
             }
 
-            if ((await ReadAsync(cancellationToken)).Interest != interest)
+            if ((await ReadSearchAsync(cancellationToken)).Filters != filters)
             {
-                throw new GameRejectedException("FM did not select the requested staff interest options.");
+                throw new GameRejectedException("FM did not select the requested staff search filters.");
             }
         }
         catch
@@ -51,12 +75,12 @@ internal sealed class StaffInterestBridgeClient(GameBridge bridge) : IStaffInter
 
         await SearchEventAsync(PlayerSearchConstants.RestoreEvent, true, cancellationToken);
         // The game rebuilds the result list asynchronously after applying the filter.
-        StaffInterestState? previous = null;
+        StaffSearchState? previous = null;
         for (var attempt = 0; attempt < 12; attempt++)
         {
             await Task.Delay(250, cancellationToken);
-            var state = await ReadAsync(cancellationToken);
-            if (state.Interest == interest && state == previous)
+            var state = await ReadSearchAsync(cancellationToken);
+            if (state.Filters == filters && state == previous)
             {
                 return state;
             }
@@ -64,7 +88,7 @@ internal sealed class StaffInterestBridgeClient(GameBridge bridge) : IStaffInter
             previous = state;
         }
 
-        throw new GameUnavailableException("The staff search did not settle on the requested interest filter.");
+        throw new GameUnavailableException("The staff search did not settle on the requested filters.");
     }
 
     private static BridgeQuery On(string path) => BridgeQuery.FromHuman()
@@ -75,16 +99,32 @@ internal sealed class StaffInterestBridgeClient(GameBridge bridge) : IStaffInter
             ("event", name), apply is null ? ("data", "null") : ("field", apply.Value ? "Data:true" : "Data:false"),
             ("template", "none")), cancellationToken);
 
-    private async Task<StaffInterestState> ReadAsync(CancellationToken cancellationToken)
+    private Task SelectAsync(string rule, int id, CancellationToken cancellationToken) =>
+        bridge.WriteAsync<JsonElement>(On($"{PlayerSearchConstants.Filter}.{rule}").ToWrite("/native",
+            ("event", PlayerSearchConstants.ValueEvent), ("field", $"Data:u:{id.ToString(CultureInfo.InvariantCulture)}"),
+            ("template", "none"), ("hold", PlayerSearchConstants.HoldMs)), cancellationToken);
+
+    public async Task<StaffSearchState> ReadSearchAsync(CancellationToken cancellationToken)
     {
-        var query = On(PlayerSearchConstants.Search).Props([$"PersonFilter.{Options}", "PersonListCount"]);
+        var query = On(PlayerSearchConstants.Search).Props([
+            $"PersonFilter.{Options}", "PersonListCount",
+            "PersonFilter.FilterRuleStaffRole.FilterValue.ID", "PersonFilter.FilterRuleEmployed.FilterValue.ID"
+        ]);
         var record = await bridge.GetRecordAsync<BridgeStaffInterestDto>(query, cancellationToken);
         if (record.Pending is { Count: > 0 })
         {
             record = await bridge.GetRecordAsync<BridgeStaffInterestDto>(query, cancellationToken);
         }
 
-        return Decode(record.Values);
+        var state = Decode(record.Values);
+        if (record.Values.Role is not int role || record.Values.Employment is not int employment ||
+            !Enum.IsDefined((StaffSearchRole)role) || !Enum.IsDefined((StaffEmployment)employment))
+        {
+            throw new GameUnavailableException("FM did not return a known staff role and employment selection.");
+        }
+
+        return new StaffSearchState(
+            new StaffSearchFilters((StaffSearchRole)role, (StaffEmployment)employment, state.Interest), state.PeopleFound);
     }
 
     internal static StaffInterestState Decode(BridgeStaffInterestDto values)

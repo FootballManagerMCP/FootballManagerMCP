@@ -7,6 +7,70 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class StaffTools
 {
+    private const string StaffAttributes = "Attacking, Defending, Possession, Tactical, Technical, Fitness, Goalkeeping, SetPieces, " +
+                 "WorkingWithYoungsters, Adaptability, Determination, Authority, Motivating, PeopleManagement, " +
+                 "TacticalKnowledge, JudgingPlayerAbility, JudgingPlayerPotential, JudgingStaffAbility, Negotiating, " +
+                 "AnalysingData, Physiotherapy, SportsScience";
+    private const string StaffRoles = "Any, Manager, AssistantManager, HeadOfYouthDevelopment, Coach, GoalkeepingCoach, SetPieceCoach, " +
+                 "FitnessCoach, HeadPerformanceAnalyst, PerformanceAnalyst, DirectorOfFootball, TechnicalDirector, " +
+                 "Scout, RecruitmentAnalyst, LoanManager, Physio, SportsScientist";
+
+    [McpServerTool(Name = "run_staff_search")]
+    [Description("Preview the active FM Staff Recruitment filters and a new plan. Only use apply=true after agreement " +
+                 "to change the supplied role, employment or team interest options and return candidates. Omitted FM " +
+                 "options and other game filters are preserved. Team interest does not guarantee job acceptance. " +
+                 "Minimum attributes and sorting apply in the API to at most FM's first 10000 rows. Repeat them when " +
+                 "paging with get_staff_search_results. A preview reports the existing count.")]
+    public static async Task<string> RunStaffSearch(
+        IHttpClientFactory httpFactory,
+        [Description("FM staff role. Use Scout for chief scouts too. Options: " + StaffRoles)]
+        string? role = null,
+        [Description("Any, Unemployed, ByClub or ByNation.")]
+        string? employment = null,
+        bool? firstTeam = null, bool? reserves = null, bool? youthTeam = null,
+        [Description("All minimum ratings (1-20) must match. Available keys: " + StaffAttributes)]
+        Dictionary<string, int>? minimumAttributes = null,
+        [Description("Name, Age, Wage or one attribute. Defaults to FM order.")]
+        string? sortBy = null,
+        bool descending = true, int offset = 0, [Description("1-100")] int limit = 20,
+        bool apply = false, CancellationToken cancellationToken = default)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.PutAsJsonAsync($"/api/v1/staff/search?apply={apply.ToString().ToLowerInvariant()}",
+            new { role, employment, firstTeam, reserves, youthTeam, minimumAttributes, sortBy, descending, offset, limit },
+            cancellationToken);
+        return await response.ReadContentOrError();
+    }
+
+    [McpServerTool(Name = "get_staff_search_results")]
+    [Description("Read the current Staff Recruitment results without changing FM. Includes visible attributes, " +
+                 "job, club, wage and contract end. Filtering and sorting scan up to FM's first 10000 rows before paging. " +
+                 "Repeat minimumAttributes and sortBy on each page. Check truncated before treating results as exhaustive.")]
+    public static async Task<string> GetStaffSearchResults(
+        IHttpClientFactory httpFactory,
+        [Description("All minimum ratings (1-20) must match. Available keys: " + StaffAttributes)]
+        Dictionary<string, int>? minimumAttributes = null,
+        [Description("Name, Age, Wage or one attribute. Defaults to FM order.")]
+        string? sortBy = null,
+        bool descending = true, int offset = 0, [Description("1-100")] int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var query = $"offset={offset}&limit={limit}&descending={descending}";
+        if (sortBy != null)
+        {
+            query += $"&sortBy={Uri.EscapeDataString(sortBy)}";
+        }
+
+        foreach (var (key, value) in minimumAttributes ?? [])
+        {
+            query += $"&minimumAttributes[{Uri.EscapeDataString(key)}]={value}";
+        }
+
+        var response = await http.GetAsync($"/api/v1/staff/search?{query}", cancellationToken);
+        return await response.ReadContentOrError();
+    }
+
     [McpServerTool(Name = "get_staff_interest")]
     [Description("Read the Staff Recruitment interest checkboxes and total people found under the current filters. " +
                  "Team interest does not guarantee willingness to accept a specific job.")]

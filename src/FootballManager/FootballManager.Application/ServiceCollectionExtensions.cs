@@ -29,6 +29,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICompetitionsService, CompetitionsService>();
         services.AddScoped<IStaffService, StaffService>();
         services.AddScoped<StaffInterestService>();
+        services.AddScoped<StaffSearchService>();
         services.AddScoped<IPlayerService, PlayerService>();
         return services;
     }
