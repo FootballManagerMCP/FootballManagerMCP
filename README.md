@@ -56,7 +56,10 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 |---|---|---|
 | Squad | `get_squad` | Your first team: positions, condition, morale, season numbers; attributes, and contracts in full (bonuses, clauses, squad status, loans, promises), on request |
 | | `get_fitness` | Your first team as the Medical Centre sees it, highest injury risk first: condition, sharpness, fatigue, match load, injury risk with its reason, current injury |
-| Staff | `get_staff` | Your club staff by department, training coaching category ratings and workloads, contracts, and coaching/scouting/medical attributes |
+| Staff | `get_staff_interest`, `set_staff_interest` | Read or set Staff Recruitment interest for the first team, reserves and youth team. The count includes the other active search filters. Interest in a team does not guarantee acceptance of a particular job. |
+| | `run_staff_search` | Preview or apply role, employment and team interest in Staff Recruitment. Omitted options and unrelated FM criteria are preserved. |
+| | `get_staff_search_results` | Read a page of candidates with visible attributes, current job, club, wage and contract end. Both search tools support minimum ratings and sorting. |
+| | `get_staff` | Your club staff by department, training coaching category ratings and workloads, contracts, and coaching/scouting/medical attributes |
 | Tactics | `get_tactics` | Your three tactic slots with the game's effectiveness ratings, and the active one in full |
 | | `get_role_fit` | Every role at a position, and how each of your players rates in it |
 | | `get_squad_depth` | Depth chart for one tactic slot: top candidates per lineup position and role with condition and availability |
@@ -111,6 +114,7 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
   and `get_team` briefly makes the team it reads the game's current team, then puts yours back. The API handles one
   request at a time, so nothing else reads or writes while another team is the current one.
 - **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
+  `run_staff_search`, `set_staff_interest`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`,
   `change_match`, `continue_game`, `set_set_pieces`) only check and describe the change unless they're called with `apply: true`. Their
@@ -123,6 +127,14 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
   `MCPFM_WRITES` set to `auto` lets them through without asking (for an AI playing on its own), `off` refuses them
   all, and `ask` is the default. In Claude Code:
   `claude mcp add --scope user football-manager -e MCPFM_WRITES=auto -- dotnet run --project C:\Code\MCPFM\src\McpServer`.
+- **Staff Recruitment** uses the game's role groups. For example, use `role: "Scout"` (also covers chief scouts),
+  `employment: "Unemployed"`, `firstTeam: true`, `reserves: false`, `youthTeam: false`. Use `"Any"` to clear a role
+  or employment restriction. The preview shows the existing FM count. On apply the API reads the new results.
+  Both tools accept e.g. `minimumAttributes: {"JudgingPlayerAbility": 13, "Adaptability": 12}`,
+  `sortBy: "JudgingPlayerPotential"`, `descending: true`, `offset: 0`, `limit: 20`. Repeat these local criteria for
+  subsequent pages. They do not change FM's attribute editor. Sorting and minima scan all accessible rows before paging,
+  so narrow large searches in FM first. When `truncated` is true, `matching` covers only the first 10,000 rows of
+  `peopleFound`. Missing ratings cannot satisfy a minimum. Wages are current pay, not demands.
 - **Scouting shows its cost first.** Scouting has no price up front: it costs travel and expenses as the scout works.
   The dry runs of `scout_player` and `scout_team` show the season's scouting budget (spent and left) and the game's own
   confirmation message, and the game's warnings block the change. `scout_team`, `shortlist_players`, `offer_trials` and `end_trials` only

@@ -12,6 +12,7 @@ using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
 using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Domain.Training;
+using FootballManager.Infrastructure.Clients;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Competitions;
@@ -207,6 +208,12 @@ public class MappingConfig
 
     private static void RegisterStaff(TypeAdapterConfig config)
     {
+        config.NewConfig<BridgeStaffCandidateDto, StaffCandidate>()
+            .Map(dest => dest.Wage, src => src.Pay != null && src.Pay.PropertyValue > 0 ? src.Pay.DisplayValue : null)
+            .Map(dest => dest.WeeklyWageGbp, src => src.Pay != null && src.Pay.PropertyValue > 0 ? src.Pay.PropertyValue : null)
+            .Map(dest => dest.ContractEnd, src => src.HasEndDate == true && !IsBlankDate(src.ContractEnd) ? src.ContractEnd : null)
+            .Map(dest => dest.Attributes, src => VisibleStaffAttributes(src));
+
         config.NewConfig<BridgeStaffMemberDto, StaffMember>()
             .Map(dest => dest.Id, src => src.Id ?? 0)
             .Map(dest => dest.Name, src => src.Name ?? string.Empty)
@@ -1597,5 +1604,24 @@ public class MappingConfig
                && names is IReadOnlyDictionary<ulong, string> keys
             ? keys.GetValueOrDefault(role)
             : null;
+    }
+
+    private static Dictionary<string, int> VisibleStaffAttributes(BridgeStaffCandidateDto source)
+    {
+        var result = new Dictionary<string, int>();
+        if (source.CanViewNonPlayerAttributes == true)
+        {
+            foreach (var (path, key) in StaffSearchRows.Paths)
+            {
+                if (source.Ratings.TryGetValue(path, out var value) &&
+                    value.ValueKind == System.Text.Json.JsonValueKind.Number &&
+                    value.TryGetInt32(out var rating) && rating is >= 1 and <= 20)
+                {
+                    result[key] = rating;
+                }
+            }
+        }
+
+        return result;
     }
 }
