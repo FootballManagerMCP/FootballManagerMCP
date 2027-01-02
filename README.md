@@ -56,7 +56,8 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 |---|---|---|
 | Squad | `get_squad` | Your first team: positions, condition, morale, season numbers; attributes, and contracts in full (bonuses, clauses, squad status, loans, promises), on request |
 | | `get_fitness` | Your first team as the Medical Centre sees it, highest injury risk first: condition, sharpness, fatigue, match load, injury risk with its reason, current injury |
-| Staff | `get_staff` | Your club staff by department, training coaching category ratings and workloads, contracts, and coaching/scouting/medical attributes |
+| Staff | `get_staff_interest`, `set_staff_interest` | Read or set Staff Recruitment interest for the first team, reserves and youth team. The count includes the other active search filters. Interest in a team does not guarantee acceptance of a particular job. |
+| | `get_staff` | Your club staff by department, training coaching category ratings and workloads, contracts, and coaching/scouting/medical attributes |
 | Tactics | `get_tactics` | Your three tactic slots with the game's effectiveness ratings, and the active one in full |
 | | `get_role_fit` | Every role at a position, and how each of your players rates in it |
 | | `get_squad_depth` | Depth chart for one tactic slot: top candidates per lineup position and role with condition and availability |
@@ -110,7 +111,7 @@ review and a match plan with these tools (see [step 8](#8-optional-install-the-t
 - **Reads don't change your game.** Two small exceptions: `search_database` types its text into the game's search box,
   and `get_team` briefly makes the team it reads the game's current team, then puts yours back. The API handles one
   request at a time, so nothing else reads or writes while another team is the current one.
-- **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`,
+- **Every change is a dry run first.** The tools that change something (`set_tactic`, `run_player_search`, `set_staff_interest`,
   `create_recruitment_focus`, `remove_recruitment_focus`, `scout_player`, `scout_team`, `shortlist_player`,
   `shortlist_players`, `create_shortlist`, `offer_trials`, `end_trials`, `set_training`, `answer_message`,
   `change_match`, `continue_game`, `set_set_pieces`) only check and describe the change unless they're called with `apply: true`. Their
